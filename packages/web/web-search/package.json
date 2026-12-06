@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/web-search",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Search provider backend implementing the web seam for SearchAgent."
+}

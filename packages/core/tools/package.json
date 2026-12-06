@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/core-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tool registry and execution pipeline seam for SearchAgent."
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web access capability seam (ctx.web): search/fetch service definition, provider registry, and error taxonomy for SearchAgent."
+}

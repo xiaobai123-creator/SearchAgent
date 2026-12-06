@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/tool-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Model-facing web tools (web_search, web_fetch) consuming the web seam for SearchAgent."
+}

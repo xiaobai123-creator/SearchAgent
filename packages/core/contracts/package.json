@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/core-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared contracts and protocol types (capability seam service definitions) used across SearchAgent packages."
+}

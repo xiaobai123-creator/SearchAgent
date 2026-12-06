@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/core-session",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Session event log and session store contracts for SearchAgent."
+}

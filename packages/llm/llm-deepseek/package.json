@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/llm-deepseek",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek model provider adapter implementing the core-llm seam for SearchAgent."
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/tui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Terminal UI entry application for SearchAgent (placeholder; wires Cordis boot and the agent loop in later milestones)."
+}

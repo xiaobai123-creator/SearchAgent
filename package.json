@@ -1,0 +1,14 @@
+{
+  "name": "search-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SearchAgent: a specialized data search & crawl agent (web search + page fetch + multimodal media retrieval). TypeScript + Cordis, layered after deepseek-harness.",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*/*"
+  ]
+}

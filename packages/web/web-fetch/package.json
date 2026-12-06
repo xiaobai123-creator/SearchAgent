@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/web-fetch",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HTTP(S) page fetch provider backend implementing the web seam for SearchAgent."
+}

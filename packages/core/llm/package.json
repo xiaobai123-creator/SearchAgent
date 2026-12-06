@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/core-llm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LLM capability seam: provider-neutral model-call service definition (ctx.llm) for SearchAgent."
+}

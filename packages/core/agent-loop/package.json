@@ -1,0 +1,7 @@
+{
+  "name": "@search-agent/core-agent-loop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The concrete agent loop driver (turn/step lifecycle) for SearchAgent."
+}
