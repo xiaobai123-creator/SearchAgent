@@ -3,5 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "DeepSeek model provider adapter implementing the core-llm seam for SearchAgent."
+  "description": "DeepSeek model provider: a LlmAdapter that calls the DeepSeek chat/completions API (non-streaming) and maps tool calls, registered on ctx.llm.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-llm": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

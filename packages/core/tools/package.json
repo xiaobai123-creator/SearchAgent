@@ -3,5 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Tool registry and execution pipeline seam for SearchAgent."
+  "description": "Tool registry and execution seam (ctx.tools): register model-facing tool definitions and dispatch tool calls by name. Consumers (tool-web) register here; the agent loop dispatches through it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

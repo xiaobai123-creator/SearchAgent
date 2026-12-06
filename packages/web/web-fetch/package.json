@@ -3,5 +3,20 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "HTTP(S) page fetch provider backend implementing the web seam for SearchAgent."
+  "description": "Static HTTP(S) fetch provider for the web seam: fetch with a 15s AbortController timeout, then extract article text with @mozilla/readability over jsdom.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/web": "workspace:*",
+    "@mozilla/readability": "^0.6.0",
+    "jsdom": "^31.0.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

@@ -3,5 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "LLM capability seam: provider-neutral model-call service definition (ctx.llm) for SearchAgent."
+  "description": "LLM capability seam: provider-neutral message vocabulary, the LlmAdapter interface, and the ctx.llm service. Concrete providers (deepseek) implement the adapter.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

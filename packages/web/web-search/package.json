@@ -3,5 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Search provider backend implementing the web seam for SearchAgent."
+  "description": "Tavily-backed search provider implementing the web seam's WebSearchProvider for SearchAgent.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/web": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

@@ -4,11 +4,27 @@
   "private": true,
   "type": "module",
   "description": "SearchAgent: a specialized data search & crawl agent (web search + page fetch + multimodal media retrieval). TypeScript + Cordis, layered after deepseek-harness.",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=24"
   },
   "workspaces": [
     "apps/*",
     "packages/*/*"
-  ]
+  ],
+  "scripts": {
+    "dev": "tsx apps/tui/src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "tsdown": "^0.23.8",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  }
 }

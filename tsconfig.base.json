@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2024"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": false,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "sourceMap": true,
+    "paths": {
+      "@search-agent/core-contracts": ["./packages/core/contracts/src/index.ts"],
+      "@search-agent/core-llm": ["./packages/core/llm/src/index.ts"],
+      "@search-agent/core-tools": ["./packages/core/tools/src/index.ts"],
+      "@search-agent/core-session": ["./packages/core/session/src/index.ts"],
+      "@search-agent/core-agent-loop": ["./packages/core/agent-loop/src/index.ts"],
+      "@search-agent/llm-deepseek": ["./packages/llm/llm-deepseek/src/index.ts"],
+      "@search-agent/web": ["./packages/web/web/src/index.ts"],
+      "@search-agent/web-search": ["./packages/web/web-search/src/index.ts"],
+      "@search-agent/web-fetch": ["./packages/web/web-fetch/src/index.ts"],
+      "@search-agent/tool-web": ["./packages/web/tool-web/src/index.ts"],
+      "@search-agent/tui": ["./apps/tui/src/index.ts"]
+    }
+  }
+}

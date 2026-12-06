@@ -32,4 +32,30 @@ packages/web/tool-web            模型可见的 web 工具 Consumer（web_searc
 
 ## 状态
 
-当前仅完成 **M0：环境与仓库初始化**，各目录为占位骨架，尚未实现任何业务功能。
+已完成 **M0：环境与仓库初始化** 与 **M1：骨架实体化 + 最小纵切片闭环**。
+
+M1 打通了一条真实链路：用户提问 → DeepSeek(chat/completions，非流式) → `web_search`(Tavily) → `web_fetch`(readability 正文提取) → 带引用的回答。各能力按 Cordis 插件挂载：
+
+- `ctx.llm`（`core/llm` 契约 + `llm-deepseek` Provider，流式接口位已预留）
+- `ctx.tools`（`core/tools` 注册表）与 `ctx.web`（`web/web` 多 Provider seam）
+- `web/web-search`(Tavily) 与 `web/web-fetch`(静态抓取 + 15s 超时) 作为 Provider
+- `web/tool-web` 作为 Consumer 注册 `web_search` / `web_fetch` 模型工具
+- `core/agent-loop` 驱动循环，`maxIterations`(默认 12) 硬上限防死循环
+
+### 快速开始
+
+```sh
+pnpm install
+cp .env.example .env   # 填入 DEEPSEEK_API_KEY 和 TAVILY_API_KEY
+pnpm dev -- "你的问题"
+```
+
+### 脚本
+
+```sh
+pnpm test        # 离线单测（契约、agent-loop、正文提取、多源合并）
+pnpm typecheck   # tsc 严格类型检查
+pnpm build       # tsdown 构建基线
+```
+
+> 注：`core/session` 仍为占位，M1 的会话历史由 agent-loop 在内存中维护；SSRF 防护、流式输出、TUI 交互均留待 M2。

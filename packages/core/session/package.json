@@ -3,5 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Session event log and session store contracts for SearchAgent."
+  "description": "Session event log and session store contracts for SearchAgent (M1: placeholder; the agent loop keeps the M1 transcript in memory)."
+  ,
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }

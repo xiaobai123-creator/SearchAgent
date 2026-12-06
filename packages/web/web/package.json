@@ -3,5 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Web access capability seam (ctx.web): search/fetch service definition, provider registry, and error taxonomy for SearchAgent."
+  "description": "Web access capability seam (ctx.web): multi-provider search (concurrent fan-out, normalized + deduped merge) and single-backend fetch, with a provider registry and WebError taxonomy.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

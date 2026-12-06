@@ -3,5 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Model-facing web tools (web_search, web_fetch) consuming the web seam for SearchAgent."
+  "description": "Model-facing web tools (web_search, web_fetch) that consume the ctx.web seam and register on ctx.tools. Never imports a concrete provider.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-tools": "workspace:*",
+    "@search-agent/web": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

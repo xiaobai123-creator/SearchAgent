@@ -3,5 +3,21 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Terminal UI entry application for SearchAgent (placeholder; wires Cordis boot and the agent loop in later milestones)."
+  "description": "Minimal terminal entry for SearchAgent: assembles the Cordis plugin tree, reads one question, runs the agent loop, and prints the answer with citations.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-agent-loop": "workspace:*",
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-llm": "workspace:*",
+    "@search-agent/core-tools": "workspace:*",
+    "@search-agent/llm-deepseek": "workspace:*",
+    "@search-agent/tool-web": "workspace:*",
+    "@search-agent/web": "workspace:*",
+    "@search-agent/web-fetch": "workspace:*",
+    "@search-agent/web-search": "workspace:*",
+    "cordis": "4.0.0-rc.14",
+    "dotenv": "^18.0.10"
+  }
 }

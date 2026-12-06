@@ -3,5 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The concrete agent loop driver (turn/step lifecycle) for SearchAgent."
+  "description": "The minimal agent loop (ctx.agentLoop): send messages to the LLM, execute tool calls, feed results back as complete message groups, and stop when the model answers or maxIterations is reached.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-llm": "workspace:*",
+    "@search-agent/core-tools": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
 }

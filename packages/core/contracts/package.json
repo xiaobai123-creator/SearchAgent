@@ -3,5 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared contracts and protocol types (capability seam service definitions) used across SearchAgent packages."
+  "description": "Shared provider-neutral primitives for SearchAgent: branded ids, the AgentError base, JSON value types, and env helpers. Capability-specific seams live in their owning packages.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
 }
