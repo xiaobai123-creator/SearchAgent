@@ -80,6 +80,82 @@ export function optionalEnv(name: string): string | undefined {
   return value === undefined || value.trim() === '' ? undefined : value
 }
 
+/** Shared browser-like User-Agent used by the three search sources and media HEAD checks. */
+export const USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+/** Global snippet cap (characters) for every search source. */
+export const SNIPPET_LIMIT = 200
+
+/** Truncate a string to {@link SNIPPET_LIMIT} characters (no ellipsis). */
+export function truncateSnippet(text: string): string {
+  return text.length > SNIPPET_LIMIT ? text.slice(0, SNIPPET_LIMIT) : text
+}
+
+/** Intent categories a question can fall into (a question may match several). */
+export interface QuestionCategories {
+  readonly freshness: boolean
+  readonly release: boolean
+  readonly origin: boolean
+  readonly artifact: boolean
+  /** Contains an explicit http(s) URL. */
+  readonly url: boolean
+}
+
+/** Deterministic classification of a user question (no LLM). */
+export interface QuestionClassification {
+  /** A greeting / small talk, answerable without retrieval. */
+  readonly casual: boolean
+  /** Retrieval is required (any category hit, unless casual). */
+  readonly required: boolean
+  /** True when an explicit URL suggests fetching it first. */
+  readonly preferFetch: boolean
+  readonly categories: QuestionCategories
+}
+
+const CASUAL_PATTERNS: readonly RegExp[] = [
+  /^\s*(你好|您好|嗨|哈喽|哈啰|在吗|谢谢|多谢|感谢|再见|拜拜|晚安|早上好|中午好|下午好|晚上好)[!！。.\s]*$/i,
+  /^\s*(hi|hello|hey|thanks|thank you|bye|good morning|good night)[!. ]*$/i,
+]
+const FRESHNESS = /最新|近期|最近|今天|昨天|今日|当前|实时|新闻|刚刚|峰会|APEC|now|latest|today|yesterday|current|breaking|recent/i
+const RELEASE = /发布|更新|公告|版本|release|released|announce|changelog|version/i
+const ORIGIN = /出处|溯源|最早|原视频|源头|梗|热梗|origin|source of|earliest|meme/i
+const ARTIFACT = /图片|动图|gif|图|表情包|视频|链接|网址|网页版|image|picture|video|link|url|web version/i
+const EXPLICIT_URL = /https?:\/\/[^\s]+/i
+
+/**
+ * Deterministically classify a question. Pure regex; shared by the intent gate
+ * and the planning strategy so both agree on categories without importing each
+ * other.
+ *
+ * @param question - The user's question.
+ * @returns Casual/required flags and the matched categories.
+ */
+export function classifyQuestion(question: string): QuestionClassification {
+  const text = question.trim()
+  const casual = CASUAL_PATTERNS.some((pattern) => pattern.test(text))
+  const categories: QuestionCategories = {
+    freshness: FRESHNESS.test(text),
+    release: RELEASE.test(text),
+    origin: ORIGIN.test(text),
+    artifact: ARTIFACT.test(text),
+    url: EXPLICIT_URL.test(text),
+  }
+  const required =
+    categories.url || categories.freshness || categories.release || categories.origin || categories.artifact
+  return { casual, required: required && !casual, preferFetch: categories.url, categories }
+}
+
+/**
+ * True when the question is about provenance / memes (an origin-type query).
+ * Zero-dependency regex predicate shared by intent and planning.
+ *
+ * @param question - The user's question.
+ */
+export function isOriginQuery(question: string): boolean {
+  return ORIGIN.test(question.trim())
+}
+
 /** Tracking query params stripped during URL normalization (case-insensitive for utm_*). */
 const TRACKING_PARAMS = new Set(['fbclid', 'gclid', 'mc_cid', 'mc_eid'])
 

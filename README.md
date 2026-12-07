@@ -21,6 +21,7 @@ packages/core/hooks              策略钩子 seam（ctx.hooks：beforeRound/too
 packages/core/intent             意图门策略（确定性词表，强制时效题检索）
 packages/core/research           自适应检索预算策略（重复拒绝/软硬预算/90s 收尾）
 packages/core/grounding          grounding 策略（伪造链接全量检测 + 一次修正）
+packages/core/planning           模糊查询规划策略（origin/梗类问题注入检索规划指令）
 packages/core/llm                LLM 能力契约（provider-neutral 模型调用）
 packages/core/tools              工具注册表与执行管线契约
 packages/core/session            会话事件日志与 session store 契约

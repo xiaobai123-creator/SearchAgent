@@ -1,0 +1,17 @@
+{
+  "name": "@search-agent/web-search-deepseek",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Search API provider for the web seam (POST /v1/tools/search, need_content=false, per-status error mapping, retry once on timeout/408/429/5xx/network).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/web": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

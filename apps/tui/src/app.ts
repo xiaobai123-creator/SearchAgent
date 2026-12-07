@@ -16,11 +16,14 @@ import { WebRuntime } from '@search-agent/web'
 import { AgentLoop, DefaultHooks } from '@search-agent/core-agent-loop'
 import * as deepseek from '@search-agent/llm-deepseek'
 import * as tavily from '@search-agent/web-search'
+import * as deepseekSearch from '@search-agent/web-search-deepseek'
+import * as bingRss from '@search-agent/web-search-bing-rss'
 import * as webFetch from '@search-agent/web-fetch'
 import * as toolWeb from '@search-agent/tool-web'
 import * as intentStrategy from '@search-agent/core-intent'
 import * as researchStrategy from '@search-agent/core-research'
 import * as groundingStrategy from '@search-agent/core-grounding'
+import * as planningStrategy from '@search-agent/core-planning'
 
 /** A Cordis plugin module exporting name/inject/apply. */
 interface PluginModule {
@@ -53,6 +56,8 @@ const LLM_ADAPTERS: Record<string, PluginModule> = {
 /** Static id to plugin table for search providers. */
 const SEARCH_PROVIDERS: Record<string, PluginModule> = {
   tavily: tavily as unknown as PluginModule,
+  'deepseek-search': deepseekSearch as unknown as PluginModule,
+  'bing-rss': bingRss as unknown as PluginModule,
 }
 /** Static id to plugin table for fetch providers. */
 const FETCH_PROVIDERS: Record<string, PluginModule> = {
@@ -63,14 +68,15 @@ const STRATEGIES: Record<string, PluginModule> = {
   intent: intentStrategy as unknown as PluginModule,
   research: researchStrategy as unknown as PluginModule,
   grounding: groundingStrategy as unknown as PluginModule,
+  planning: planningStrategy as unknown as PluginModule,
 }
 
-/** The default profile: DeepSeek + Tavily + static fetch, all three strategies. */
+/** The default profile: DeepSeek + Tavily/DeepSeek-Search/Bing RSS, static fetch, all strategies. */
 export const DEFAULT_PROFILE: AppProfile = {
   llmAdapter: 'deepseek',
-  searchProviders: ['tavily'],
+  searchProviders: ['tavily', 'deepseek-search', 'bing-rss'],
   fetchProviders: ['http-static'],
-  strategies: ['intent', 'research', 'grounding'],
+  strategies: ['intent', 'research', 'grounding', 'planning'],
 }
 
 /**

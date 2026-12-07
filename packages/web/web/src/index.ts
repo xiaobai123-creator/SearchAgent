@@ -16,7 +16,7 @@
  */
 
 import { Context, Service } from 'cordis'
-import { AgentError } from '@search-agent/core-contracts'
+import { AgentError, normalizeUrl } from '@search-agent/core-contracts'
 
 /** One search hit, normalized across providers. */
 export interface WebSearchSource {
@@ -24,8 +24,12 @@ export interface WebSearchSource {
   readonly title?: string
   /** Short excerpt suited to display/prompt. */
   readonly snippet?: string
-  /** Provider id that returned this source. */
+  /** Provider id that first returned this source. */
   readonly provider: string
+  /** All provider ids that returned this (normalized) URL. */
+  readonly brands?: readonly string[]
+  /** Publication date as a provider-supplied string, when available. */
+  readonly published?: string
 }
 
 /** One search request (shared across providers). */
@@ -37,10 +41,33 @@ export interface WebSearchRequest {
   readonly signal?: AbortSignal
 }
 
-/** A provider that was skipped for readiness or failed during a fan-out. */
-export interface WebProviderFailure {
-  readonly provider: string
-  readonly reason: string
+/** A search provider's readiness: ready, or not with a machine-readable reason. */
+export type ProviderAvailability =
+  | { readonly ready: true }
+  | { readonly ready: false; readonly reason: 'missing_api_key' | 'disabled_by_config' }
+
+/** Structured result of one provider's search attempt (this provider only). */
+export interface ProviderSearchOutcome {
+  readonly status: 'success' | 'empty' | 'error'
+  readonly sources: readonly WebSearchSource[]
+  /** Present when status is 'error'. */
+  readonly error?: string
+  /** Machine-routable error class when status is 'error'. */
+  readonly error_type?: string
+}
+
+/** Per-provider status reported after a fan-out. */
+export interface ProviderStatus {
+  readonly id: string
+  readonly state: 'success' | 'empty' | 'error' | 'disabled'
+  /** Sources contributed (0 for empty/error/disabled). */
+  readonly count: number
+  /** Present when state is 'error'. */
+  readonly error?: string
+  /** Present when state is 'error'. */
+  readonly error_type?: string
+  /** Present when state is 'disabled'. */
+  readonly reason?: 'missing_api_key' | 'disabled_by_config'
 }
 
 /** Merged, normalized search result. */
@@ -49,8 +76,8 @@ export interface WebSearchResult {
   readonly query: string
   /** De-duplicated, possibly merged sources from all providers that answered. */
   readonly sources: readonly WebSearchSource[]
-  /** Provider-level failures that were isolated (did not fail the search). */
-  readonly failures: readonly WebProviderFailure[]
+  /** Per-provider four-state status (success/empty/error/disabled). */
+  readonly providers: readonly ProviderStatus[]
 }
 
 /** One search backend. Registered with `registerSearchProvider`. */
@@ -58,12 +85,16 @@ export interface WebSearchProvider {
   /** Stable id, unique within search providers (for example `tavily`). */
   readonly id: string
   /**
-   * Cheap local readiness check that must not make network calls; return false
-   * when the provider's key/config is absent so the fan-out skips it.
+   * Cheap local readiness check that must not make network calls. Reports
+   * whether the provider is ready and, if not, why (missing key or disabled).
    */
-  available(): boolean
-  /** Run one search; honor `signal` for cancellation. */
-  search(request: WebSearchRequest): Promise<readonly WebSearchSource[]>
+  availability(): ProviderAvailability
+  /**
+   * Run one search; honor `signal` for cancellation. Returns a structured
+   * outcome so the seam can distinguish success-with-results, success-empty,
+   * and error (with an error class).
+   */
+  search(request: WebSearchRequest, signal?: AbortSignal): Promise<ProviderSearchOutcome>
 }
 
 /** Allow a forward-compatible policy payload without importing a type from a provider. */
@@ -98,6 +129,28 @@ export interface WebFetchResult {
   readonly title?: string
   /** True when the provider capped the body. */
   readonly truncated: boolean
+  /** Extracted media assets (DOM + JSON-LD), de-duplicated and capped. */
+  readonly assets?: readonly MediaAsset[]
+  /** True when the page looks like an empty SPA shell (little text, script-heavy, app container). */
+  readonly spaShell?: boolean
+}
+
+/** One extracted media asset and (optionally) its HEAD verification. */
+export interface MediaAsset {
+  readonly url: string
+  readonly media_type: string
+  /** Where it was found: 'img' | 'video' | 'meta' | 'jsonld' | 'direct'. */
+  readonly source: string
+  readonly title?: string
+  readonly verified: boolean
+  /** Final URL after HEAD redirects, when verified. */
+  readonly final_url?: string
+  /** HTTP status from the HEAD check. */
+  readonly http_status?: number
+  /** Content-Length reported by the HEAD check, when present. */
+  readonly content_length?: number
+  /** Why verification failed: HTTP status + actual content-type. */
+  readonly verification_error?: string
 }
 
 /** One fetch backend. Registered with `registerFetchProvider`. */
@@ -113,20 +166,31 @@ export interface WebFetchProvider {
 /** Typed web failure. */
 export class WebError extends AgentError {}
 
-declare module 'cordis' {
-  interface Context {
-    web: WebRuntime
+/**
+ * Retry a request-producing function once after `delayMs` when `shouldRetry`
+ * says the failure is retryable. Non-retryable failures rethrow immediately.
+ *
+ * @param run - Produces a promise (the request).
+ * @param shouldRetry - Classifies an error as retryable.
+ * @param delayMs - Wait between attempts (default 500ms).
+ */
+export async function retryOnce<T>(
+  run: () => Promise<T>,
+  shouldRetry: (error: unknown) => boolean,
+  delayMs = 500,
+): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    if (!shouldRetry(error)) throw error
+    await new Promise((resolve) => setTimeout(resolve, delayMs))
+    return await run()
   }
 }
 
-/** Strip a URL to a dedup key: lowercased host + path, ignoring scheme and trailing slash. */
-function dedupeKey(url: string): string {
-  try {
-    const parsed = new URL(url)
-    const path = parsed.pathname.replace(/\/+$/, '')
-    return `${parsed.host.toLowerCase()}${path}`
-  } catch {
-    return url.trim().toLowerCase()
+declare module 'cordis' {
+  interface Context {
+    web: WebRuntime
   }
 }
 
@@ -186,51 +250,91 @@ export class WebRuntime extends Service {
   }
 
   /**
-   * Run a search across every available provider concurrently, then merge.
-   * Providers answering false from `available()` are skipped. A provider that
-   * throws is recorded in `failures` and does not fail the whole search.
+   * Run a search across every registered provider concurrently, then merge into
+   * per-provider four-state status plus a normalized union of sources.
+   *
+   * - Disabled providers (availability not ready) contribute a `disabled`
+   *   status, never a call.
+   * - Each real call becomes success / empty / error.
+   * - Sources merge by `normalizeUrl`: first occurrence keeps title/snippet,
+   *   later hits append their provider id to `brands`.
+   * - When every provider is disabled/errored/empty, sources is empty but the
+   *   statuses remain visible and a summary error is returned — never silent.
    *
    * @param request - Query, optional cap, and cancellation.
-   * @returns Merged, de-duplicated sources plus isolated provider failures.
-   * @throws WebError `NO_SEARCH_PROVIDER` when no provider is available.
+   * @returns Merged sources plus every provider's status.
+   * @throws WebError `NO_SEARCH_PROVIDER` only when zero providers are registered.
    */
   async search(request: WebSearchRequest): Promise<WebSearchResult> {
-    const usable = [...this.searchProviders.values()].filter((provider) => provider.available())
-    if (usable.length === 0) {
-      throw new WebError('NO_SEARCH_PROVIDER', '没有可用的搜索 Provider。请检查 TAVILY_API_KEY 等配置。')
+    const providers = [...this.searchProviders.values()]
+    if (providers.length === 0) {
+      throw new WebError('NO_SEARCH_PROVIDER', '没有已注册的搜索 Provider。')
     }
 
-    const failures: WebProviderFailure[] = []
-    const perProvider = await Promise.all(
-      usable.map(async (provider) => {
+    const statuses: ProviderStatus[] = []
+    const perProvider: WebSearchSource[][] = []
+
+    await Promise.all(
+      providers.map(async (provider, index) => {
+        const availability = provider.availability()
+        if (!availability.ready) {
+          statuses[index] = { id: provider.id, state: 'disabled', count: 0, reason: availability.reason }
+          perProvider[index] = []
+          return
+        }
         try {
-          return await provider.search(request)
+          const outcome = await provider.search(request, request.signal)
+          perProvider[index] = [...outcome.sources]
+          statuses[index] =
+            outcome.status === 'error'
+              ? {
+                  id: provider.id,
+                  state: 'error',
+                  count: 0,
+                  ...(outcome.error ? { error: outcome.error } : {}),
+                  ...(outcome.error_type ? { error_type: outcome.error_type } : {}),
+                }
+              : {
+                  id: provider.id,
+                  state: outcome.status === 'empty' || outcome.sources.length === 0 ? 'empty' : 'success',
+                  count: outcome.sources.length,
+                }
         } catch (error) {
-          failures.push({
-            provider: provider.id,
-            reason: error instanceof Error ? error.message : String(error),
-          })
-          return [] as readonly WebSearchSource[]
+          perProvider[index] = []
+          statuses[index] = {
+            id: provider.id,
+            state: 'error',
+            count: 0,
+            error: error instanceof Error ? error.message : String(error),
+            error_type: 'exception',
+          }
         }
       }),
     )
 
-    // Merge and de-duplicate by normalized URL. First provider to return a URL
-    // wins its title/snippet; later duplicates are dropped.
-    const seen = new Map<string, WebSearchSource>()
-    for (const source of perProvider.flat()) {
-      const key = dedupeKey(source.url)
-      if (!seen.has(key)) {
-        seen.set(key, source)
+    // Merge by normalized URL in registration order; first occurrence wins.
+    const merged = new Map<string, { source: WebSearchSource; brands: string[] }>()
+    for (let i = 0; i < providers.length; i += 1) {
+      const providerId = providers[i]!.id
+      for (const source of perProvider[i] ?? []) {
+        const key = normalizeUrl(source.url)
+        const existing = merged.get(key)
+        if (!existing) {
+          merged.set(key, { source, brands: [providerId] })
+        } else if (!existing.brands.includes(providerId)) {
+          existing.brands.push(providerId)
+        }
       }
     }
 
-    let sources = [...seen.values()]
+    let sources: WebSearchSource[] = [...merged.values()].map(({ source, brands }) =>
+      brands.length > 1 ? { ...source, brands } : source,
+    )
     if (request.maxResults !== undefined) {
       sources = sources.slice(0, request.maxResults)
     }
 
-    return { query: request.query, sources, failures }
+    return { query: request.query, sources, providers: statuses }
   }
 
   /**

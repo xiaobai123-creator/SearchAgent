@@ -6,7 +6,12 @@ import { join } from 'node:path'
  * Architectural red line: strategy packages may import only core-contracts and
  * core-hooks — never the loop implementation or any provider package.
  */
-const STRATEGY_DIRS = ['packages/core/intent/src', 'packages/core/research/src', 'packages/core/grounding/src']
+const STRATEGY_DIRS = [
+  'packages/core/intent/src',
+  'packages/core/research/src',
+  'packages/core/grounding/src',
+  'packages/core/planning/src',
+]
 const FORBIDDEN = [
   '@search-agent/core-agent-loop',
   '@search-agent/llm-deepseek',

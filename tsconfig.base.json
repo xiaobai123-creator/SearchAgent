@@ -27,6 +27,7 @@
       "@search-agent/core-intent": ["./packages/core/intent/src/index.ts"],
       "@search-agent/core-research": ["./packages/core/research/src/index.ts"],
       "@search-agent/core-grounding": ["./packages/core/grounding/src/index.ts"],
+      "@search-agent/core-planning": ["./packages/core/planning/src/index.ts"],
       "@search-agent/core-llm": ["./packages/core/llm/src/index.ts"],
       "@search-agent/core-tools": ["./packages/core/tools/src/index.ts"],
       "@search-agent/core-session": ["./packages/core/session/src/index.ts"],
@@ -34,6 +35,8 @@
       "@search-agent/llm-deepseek": ["./packages/llm/llm-deepseek/src/index.ts"],
       "@search-agent/web": ["./packages/web/web/src/index.ts"],
       "@search-agent/web-search": ["./packages/web/web-search/src/index.ts"],
+      "@search-agent/web-search-deepseek": ["./packages/web/web-search-deepseek/src/index.ts"],
+      "@search-agent/web-search-bing-rss": ["./packages/web/web-search-bing-rss/src/index.ts"],
       "@search-agent/web-fetch": ["./packages/web/web-fetch/src/index.ts"],
       "@search-agent/tool-web": ["./packages/web/tool-web/src/index.ts"],
       "@search-agent/tui": ["./apps/tui/src/index.ts"]

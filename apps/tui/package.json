@@ -14,6 +14,7 @@
     "@search-agent/core-hooks": "workspace:*",
     "@search-agent/core-intent": "workspace:*",
     "@search-agent/core-llm": "workspace:*",
+    "@search-agent/core-planning": "workspace:*",
     "@search-agent/core-research": "workspace:*",
     "@search-agent/core-tools": "workspace:*",
     "@search-agent/llm-deepseek": "workspace:*",
@@ -21,6 +22,8 @@
     "@search-agent/web": "workspace:*",
     "@search-agent/web-fetch": "workspace:*",
     "@search-agent/web-search": "workspace:*",
+    "@search-agent/web-search-bing-rss": "workspace:*",
+    "@search-agent/web-search-deepseek": "workspace:*",
     "cordis": "4.0.0-rc.14",
     "dotenv": "^18.0.10"
   }

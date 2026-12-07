@@ -1,0 +1,17 @@
+{
+  "name": "@search-agent/core-planning",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fuzzy query planning strategy: for origin/meme-type questions, injects a systemAppend on the first round asking the model to plan 2-3 complementary searches (with time qualifiers) before retrieving. No extra LLM call.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-hooks": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

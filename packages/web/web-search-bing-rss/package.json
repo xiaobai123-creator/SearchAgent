@@ -1,0 +1,17 @@
+{
+  "name": "@search-agent/web-search-bing-rss",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bing RSS search provider (GET cn.bing.com/search?format=rss, browser UA, 8s timeout), parsing item title/link/description/pubDate with HTML stripping and one retry on timeout/429/5xx/network.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/web": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

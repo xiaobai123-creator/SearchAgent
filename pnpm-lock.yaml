@@ -224,6 +224,9 @@ importers:
       '@search-agent/core-llm':
         specifier: workspace:*
         version: link:../../packages/core/llm
+      '@search-agent/core-planning':
+        specifier: workspace:*
+        version: link:../../packages/core/planning
       '@search-agent/core-research':
         specifier: workspace:*
         version: link:../../packages/core/research
@@ -245,6 +248,12 @@ importers:
       '@search-agent/web-search':
         specifier: workspace:*
         version: link:../../packages/web/web-search
+      '@search-agent/web-search-bing-rss':
+        specifier: workspace:*
+        version: link:../../packages/web/web-search-bing-rss
+      '@search-agent/web-search-deepseek':
+        specifier: workspace:*
+        version: link:../../packages/web/web-search-deepseek
       cordis:
         specifier: 4.0.0-rc.14
         version: 4.0.0-rc.14
@@ -310,6 +319,18 @@ importers:
       '@search-agent/core-contracts':
         specifier: workspace:*
         version: link:../contracts
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
+
+  packages/core/planning:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@search-agent/core-hooks':
+        specifier: workspace:*
+        version: link:../hooks
       cordis:
         specifier: 4.0.0-rc.14
         version: 4.0.0-rc.14
@@ -396,6 +417,30 @@ importers:
         version: 30.0.0
 
   packages/web/web-search:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../../core/contracts
+      '@search-agent/web':
+        specifier: workspace:*
+        version: link:../web
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
+
+  packages/web/web-search-bing-rss:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../../core/contracts
+      '@search-agent/web':
+        specifier: workspace:*
+        version: link:../web
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
+
+  packages/web/web-search-deepseek:
     dependencies:
       '@search-agent/core-contracts':
         specifier: workspace:*
