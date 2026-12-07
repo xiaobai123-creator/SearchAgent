@@ -18,6 +18,9 @@ import * as deepseek from '@search-agent/llm-deepseek'
 import * as tavily from '@search-agent/web-search'
 import * as webFetch from '@search-agent/web-fetch'
 import * as toolWeb from '@search-agent/tool-web'
+import * as intentStrategy from '@search-agent/core-intent'
+import * as researchStrategy from '@search-agent/core-research'
+import * as groundingStrategy from '@search-agent/core-grounding'
 
 /** A Cordis plugin module exporting name/inject/apply. */
 interface PluginModule {
@@ -55,15 +58,19 @@ const SEARCH_PROVIDERS: Record<string, PluginModule> = {
 const FETCH_PROVIDERS: Record<string, PluginModule> = {
   'http-static': webFetch as unknown as PluginModule,
 }
-/** Static id to plugin table for strategy plugins (filled in M2). */
-const STRATEGIES: Record<string, PluginModule> = {}
+/** Static id to plugin table for strategy plugins. */
+const STRATEGIES: Record<string, PluginModule> = {
+  intent: intentStrategy as unknown as PluginModule,
+  research: researchStrategy as unknown as PluginModule,
+  grounding: groundingStrategy as unknown as PluginModule,
+}
 
-/** The default profile: DeepSeek + Tavily + static fetch, web tools, no strategies. */
+/** The default profile: DeepSeek + Tavily + static fetch, all three strategies. */
 export const DEFAULT_PROFILE: AppProfile = {
   llmAdapter: 'deepseek',
   searchProviders: ['tavily'],
   fetchProviders: ['http-static'],
-  strategies: [],
+  strategies: ['intent', 'research', 'grounding'],
 }
 
 /**

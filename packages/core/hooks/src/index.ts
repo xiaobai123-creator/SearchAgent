@@ -61,6 +61,8 @@ export interface BeforeRoundResult {
   readonly appendUserMessages?: readonly string[]
   /** When true, skip further tool use and force a final answer. */
   readonly forceAnswer?: boolean
+  /** Directive used when `forceAnswer` is set; falls back to the loop default. */
+  readonly forceAnswerDirective?: string
 }
 
 /** A beforeRound hook: inspect state, optionally inject or force an answer. */
@@ -92,12 +94,24 @@ export type AfterToolHook = (call: HookToolCall, outcome: HookToolOutcome, state
 export interface FinalContext extends RunState {
   readonly answer: string
   readonly citations: readonly HookCitation[]
+  /** How many postAnswer-driven revisions have already run in this run (0 on first finalize). */
+  readonly revisionCount: number
 }
 
 /** What a postAnswer hook may request. */
 export interface PostAnswerResult {
-  /** When set, the loop runs one extra tool-free completion with this directive. */
+  /** When set, the loop runs one extra completion with this directive appended. */
   readonly requestRevision?: string
+  /**
+   * Whether the revision may call tools. Default false (tool-free revision).
+   * When true, the loop appends the directive and re-enters the main loop,
+   * still bounded by `maxIterations`.
+   */
+  readonly allowTools?: boolean
+  /** Text appended to the final answer (for example a caveat note). */
+  readonly appendToAnswer?: string
+  /** Structured diagnostics merged into the run result (for example violations). */
+  readonly diagnostics?: JsonObject
 }
 
 /** A postAnswer hook: optionally request one revision of the final answer. */

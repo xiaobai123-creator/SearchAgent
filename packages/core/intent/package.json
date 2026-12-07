@@ -1,0 +1,17 @@
+{
+  "name": "@search-agent/core-intent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Intent gate strategy: a deterministic (no-LLM) vocabulary/regex gate that forces retrieval for time-sensitive questions and, when the model answers such a question without searching, blocks once via a tool-requiring revision.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-hooks": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

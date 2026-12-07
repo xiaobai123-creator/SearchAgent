@@ -212,12 +212,21 @@ importers:
       '@search-agent/core-contracts':
         specifier: workspace:*
         version: link:../../packages/core/contracts
+      '@search-agent/core-grounding':
+        specifier: workspace:*
+        version: link:../../packages/core/grounding
       '@search-agent/core-hooks':
         specifier: workspace:*
         version: link:../../packages/core/hooks
+      '@search-agent/core-intent':
+        specifier: workspace:*
+        version: link:../../packages/core/intent
       '@search-agent/core-llm':
         specifier: workspace:*
         version: link:../../packages/core/llm
+      '@search-agent/core-research':
+        specifier: workspace:*
+        version: link:../../packages/core/research
       '@search-agent/core-tools':
         specifier: workspace:*
         version: link:../../packages/core/tools
@@ -263,6 +272,18 @@ importers:
 
   packages/core/contracts: {}
 
+  packages/core/grounding:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@search-agent/core-hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
+
   packages/core/hooks:
     dependencies:
       '@search-agent/core-contracts':
@@ -272,11 +293,35 @@ importers:
         specifier: 4.0.0-rc.14
         version: 4.0.0-rc.14
 
+  packages/core/intent:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@search-agent/core-hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
+
   packages/core/llm:
     dependencies:
       '@search-agent/core-contracts':
         specifier: workspace:*
         version: link:../contracts
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
+
+  packages/core/research:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@search-agent/core-hooks':
+        specifier: workspace:*
+        version: link:../hooks
       cordis:
         specifier: 4.0.0-rc.14
         version: 4.0.0-rc.14

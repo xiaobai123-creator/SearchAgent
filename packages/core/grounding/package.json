@@ -1,0 +1,17 @@
+{
+  "name": "@search-agent/core-grounding",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Grounding strategy: extracts every URL from the final answer and flags any whose normalized form is outside the allowed set (citations + URLs in the user question). Requests one revision listing fabricated links; records groundingViolations.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-hooks": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

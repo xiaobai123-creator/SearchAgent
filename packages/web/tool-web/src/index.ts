@@ -73,7 +73,16 @@ export function apply(ctx: Context): void {
         const skipped = result.failures.map((failure) => `${failure.provider}: ${failure.reason}`).join('; ')
         content += `\n（部分来源不可用：${skipped}）`
       }
-      return { content, metadata: { citations } }
+      return {
+        content,
+        metadata: {
+          kind: 'search',
+          query,
+          sourceCount: result.sources.length,
+          failures: result.failures.map((failure) => ({ provider: failure.provider, reason: failure.reason })),
+          citations,
+        },
+      }
     },
   })
 
@@ -100,7 +109,17 @@ export function apply(ctx: Context): void {
       const truncNote = result.truncated ? '\n\n（正文已截断）' : ''
       const content = `${title}${notice}${result.body.content}${truncNote}`
       const citations = [{ url: result.url, ...(result.title ? { title: result.title } : {}) }]
-      return { content, metadata: { citations } }
+      return {
+        content,
+        metadata: {
+          kind: 'fetch',
+          url: result.url,
+          statusCode: result.statusCode,
+          truncated: result.truncated,
+          bodyChars: result.body.content.length,
+          citations,
+        },
+      }
     },
   })
 }

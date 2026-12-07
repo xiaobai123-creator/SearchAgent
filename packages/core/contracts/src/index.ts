@@ -79,3 +79,49 @@ export function optionalEnv(name: string): string | undefined {
   const value = process.env[name]
   return value === undefined || value.trim() === '' ? undefined : value
 }
+
+/** Tracking query params stripped during URL normalization (case-insensitive for utm_*). */
+const TRACKING_PARAMS = new Set(['fbclid', 'gclid', 'mc_cid', 'mc_eid'])
+
+/**
+ * Normalize a URL into a comparison key shared by the research and grounding
+ * strategies: lowercase host, drop default ports, drop a trailing slash, drop
+ * `utm_*` / `fbclid` / `gclid` / `mc_cid` / `mc_eid`, sort remaining params, and
+ * ignore the scheme (so `http`/`https` of the same resource compare equal).
+ *
+ * Bare hosts without a scheme are assumed `https`. If the input cannot be
+ * parsed, it is returned trimmed and lowercased as a best-effort key.
+ *
+ * @param raw - A URL or bare host/path.
+ * @returns A canonical, scheme-less key like `example.com/a/b?x=1`.
+ */
+export function normalizeUrl(raw: string): string {
+  let input = raw.trim()
+  if (input === '') return ''
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(input)) input = `https://${input}`
+
+  let parsed: URL
+  try {
+    parsed = new URL(input)
+  } catch {
+    return raw.trim().toLowerCase()
+  }
+
+  const host = parsed.hostname.toLowerCase()
+  const isDefaultPort =
+    (parsed.protocol === 'http:' && parsed.port === '80') ||
+    (parsed.protocol === 'https:' && parsed.port === '443')
+  const hostPart = !isDefaultPort && parsed.port !== '' ? `${host}:${parsed.port}` : host
+
+  const path = parsed.pathname.replace(/\/+$/, '')
+
+  const params = [...parsed.searchParams.entries()]
+    .filter(([key]) => {
+      const lower = key.toLowerCase()
+      return !lower.startsWith('utm_') && !TRACKING_PARAMS.has(lower)
+    })
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  const query = params.length > 0 ? `?${params.map(([k, v]) => `${k}=${v}`).join('&')}` : ''
+
+  return `${hostPart}${path}${query}`
+}

@@ -9,6 +9,9 @@ export default defineConfig({
   entry: [
     'packages/core/contracts/src/index.ts',
     'packages/core/hooks/src/index.ts',
+    'packages/core/intent/src/index.ts',
+    'packages/core/research/src/index.ts',
+    'packages/core/grounding/src/index.ts',
     'packages/core/llm/src/index.ts',
     'packages/core/tools/src/index.ts',
     'packages/core/session/src/index.ts',

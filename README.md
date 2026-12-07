@@ -18,6 +18,9 @@ SearchAgent 聚焦一件事：把「找数据」做扎实。它不追求通用�
 apps/tui                         终端界面入口（占位）
 packages/core/contracts          共享契约与协议类型（能力 seam 定义）
 packages/core/hooks              策略钩子 seam（ctx.hooks：beforeRound/toolGate/afterTool/postAnswer）
+packages/core/intent             意图门策略（确定性词表，强制时效题检索）
+packages/core/research           自适应检索预算策略（重复拒绝/软硬预算/90s 收尾）
+packages/core/grounding          grounding 策略（伪造链接全量检测 + 一次修正）
 packages/core/llm                LLM 能力契约（provider-neutral 模型调用）
 packages/core/tools              工具注册表与执行管线契约
 packages/core/session            会话事件日志与 session store 契约

@@ -10,8 +10,11 @@
   "dependencies": {
     "@search-agent/core-agent-loop": "workspace:*",
     "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-grounding": "workspace:*",
     "@search-agent/core-hooks": "workspace:*",
+    "@search-agent/core-intent": "workspace:*",
     "@search-agent/core-llm": "workspace:*",
+    "@search-agent/core-research": "workspace:*",
     "@search-agent/core-tools": "workspace:*",
     "@search-agent/llm-deepseek": "workspace:*",
     "@search-agent/tool-web": "workspace:*",

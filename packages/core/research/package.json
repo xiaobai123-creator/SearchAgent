@@ -1,0 +1,17 @@
+{
+  "name": "@search-agent/core-research",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Adaptive research budget strategy: rejects duplicate queries (toolGate), observes result validity (afterTool), guides with concrete counters (beforeRound systemAppend), and force-finishes on a 90s wall-clock or no-new-evidence threshold (beforeRound forceAnswer).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-hooks": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

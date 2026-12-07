@@ -74,6 +74,7 @@ export class DefaultHooks extends HooksService {
     const systemParts: string[] = []
     const userMessages: string[] = []
     let forceAnswer = false
+    let forceAnswerDirective: string | undefined
     for (const hook of [...this.beforeRoundHooks]) {
       const result = await hook(state)
       if (!result) continue
@@ -81,6 +82,7 @@ export class DefaultHooks extends HooksService {
       if (result.appendUserMessages) userMessages.push(...result.appendUserMessages)
       if (result.forceAnswer) {
         forceAnswer = true
+        if (result.forceAnswerDirective) forceAnswerDirective = result.forceAnswerDirective
         // First forceAnswer wins; do not consult later hooks for further injection.
         break
       }
@@ -89,6 +91,7 @@ export class DefaultHooks extends HooksService {
       ...(systemParts.length > 0 ? { systemAppend: systemParts.join('\n\n') } : {}),
       ...(userMessages.length > 0 ? { appendUserMessages: userMessages } : {}),
       ...(forceAnswer ? { forceAnswer } : {}),
+      ...(forceAnswerDirective ? { forceAnswerDirective } : {}),
     }
   }
 
@@ -113,13 +116,25 @@ export class DefaultHooks extends HooksService {
   }
 
   async runPostAnswer(final: FinalContext): Promise<PostAnswerResult | undefined> {
+    const notes: string[] = []
+    const diagnostics: Record<string, unknown> = {}
+    let revision: PostAnswerResult | undefined
     for (const hook of [...this.postAnswerHooks]) {
       const result = await hook(final)
-      if (result?.requestRevision) {
-        return { requestRevision: result.requestRevision }
-      }
+      if (!result) continue
+      if (result.appendToAnswer) notes.push(result.appendToAnswer)
+      if (result.diagnostics) Object.assign(diagnostics, result.diagnostics)
+      // First hook to request a revision owns the revision decision; later
+      // hooks may still contribute notes or diagnostics.
+      if (result.requestRevision && !revision) revision = result
     }
-    return undefined
+    const combined: PostAnswerResult = {
+      ...(notes.length > 0 ? { appendToAnswer: notes.join('\n') } : {}),
+      ...(Object.keys(diagnostics).length > 0 ? { diagnostics: diagnostics as never } : {}),
+      ...(revision?.requestRevision ? { requestRevision: revision.requestRevision } : {}),
+      ...(revision?.allowTools ? { allowTools: true } : {}),
+    }
+    return Object.keys(combined).length > 0 ? combined : undefined
   }
 }
 

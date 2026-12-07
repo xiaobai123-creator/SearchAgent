@@ -32,6 +32,7 @@ import type {
   HookToolCall,
   HookToolOutcome,
   FinalContext,
+  PostAnswerResult,
 } from '@search-agent/core-hooks'
 
 export type { LlmAdapterId }
@@ -53,6 +54,8 @@ export interface AgentRunResult {
   readonly citations: readonly Citation[]
   /** Number of LLM round-trips used. */
   readonly iterations: number
+  /** Structured diagnostics surfaced by strategy hooks (for example groundingViolations). */
+  readonly diagnostics?: JsonObject
 }
 
 /** Options for one run. */
@@ -161,6 +164,11 @@ export class AgentLoop extends Service {
     const citations: Citation[] = []
     let iterations = 0
     let toolCallCount = 0
+    let revisionCount = 0
+    let allowToolsRevisionUsed = false
+    let toolfreeRevisionUsed = false
+    const answerNotes: string[] = []
+    const diagnostics: JsonObject = {}
 
     /** Current run state snapshot for hook calls. */
     const snapshot = (): RunState => ({
@@ -170,15 +178,47 @@ export class AgentLoop extends Service {
       startedAt,
     })
 
+    /** Run postAnswer hooks, recording any answer-note/diagnostic they return. */
+    const runPost = async (answer: string): Promise<PostAnswerResult | undefined> => {
+      const finalContext: FinalContext = {
+        ...snapshot(),
+        answer,
+        citations: dedupeCitations(citations),
+        revisionCount,
+      }
+      const result = await this.ctx.hooks.runPostAnswer(finalContext)
+      if (result?.appendToAnswer) answerNotes.push(result.appendToAnswer)
+      if (result?.diagnostics) Object.assign(diagnostics, result.diagnostics)
+      return result
+    }
+
+    /** Build the final result, applying any accumulated answer notes. */
+    const finish = (answer: string): AgentRunResult => ({
+      answer: answerNotes.length > 0 ? `${answer}\n\n${answerNotes.join('\n')}` : answer,
+      citations: dedupeCitations(citations),
+      iterations,
+      ...(Object.keys(diagnostics).length > 0 ? { diagnostics } : {}),
+    })
+
     /**
-     * Finalize with postAnswer hooks applied. Runs one tool-free revision
-     * completion when any hook requests it. Shared by the normal-answer and
-     * forced-answer paths so both honor the same policy.
+     * Process a produced answer exactly once against postAnswer hooks.
+     * - `allowTools` revision + unused: signal the caller to re-enter the loop.
+     * - tool-free revision + unused: run one completion, observe it once, result.
+     * - otherwise: result.
      */
-    const finalize = async (answer: string): Promise<AgentRunResult> => {
-      const finalContext: FinalContext = { ...snapshot(), answer, citations: dedupeCitations(citations) }
-      const revision = await this.ctx.hooks.runPostAnswer(finalContext)
-      if (revision?.requestRevision) {
+    const processAnswer = async (
+      answer: string,
+    ): Promise<{ kind: 'result'; result: AgentRunResult } | { kind: 'reenter' }> => {
+      const revision = await runPost(answer)
+      if (revision?.requestRevision && revision.allowTools && !allowToolsRevisionUsed) {
+        allowToolsRevisionUsed = true
+        revisionCount += 1
+        messages.push({ role: 'user', content: revision.requestRevision })
+        return { kind: 'reenter' }
+      }
+      if (revision?.requestRevision && !revision.allowTools && !toolfreeRevisionUsed) {
+        toolfreeRevisionUsed = true
+        revisionCount += 1
         messages.push({ role: 'user', content: revision.requestRevision })
         const revised = await this.ctx.llm.complete(
           {
@@ -187,24 +227,34 @@ export class AgentLoop extends Service {
           },
           options.adapterId,
         )
-        return { answer: revised.message.content, citations: dedupeCitations(citations), iterations }
+        const revisedAnswer = revised.message.content
+        await runPost(revisedAnswer) // observe the revised answer once
+        return { kind: 'result', result: finish(revisedAnswer) }
       }
-      return { answer, citations: dedupeCitations(citations), iterations }
+      return { kind: 'result', result: finish(answer) }
+    }
+
+    /** Force a final tool-free answer with an optional custom directive (once). */
+    const forceFinish = async (directive: string): Promise<AgentRunResult> => {
+      messages.push({ role: 'user', content: directive })
+      const forced = await this.ctx.llm.complete(
+        {
+          messages,
+          ...(options.signal ? { signal: options.signal } : {}),
+        },
+        options.adapterId,
+      )
+      // In a forced (tool-free) turn there are no tools to re-enter with, so a
+      // reenter request degrades to a plain result.
+      const settled = await processAnswer(forced.message.content)
+      return settled.kind === 'result' ? settled.result : finish(forced.message.content)
     }
 
     while (iterations < maxIterations) {
       // beforeRound: accumulate injections across all hooks for this round.
       const round = await this.ctx.hooks.runBeforeRound(snapshot())
       if (round.forceAnswer) {
-        messages.push({ role: 'user', content: FORCE_ANSWER_DIRECTIVE })
-        const forced = await this.ctx.llm.complete(
-          {
-            messages,
-            ...(options.signal ? { signal: options.signal } : {}),
-          },
-          options.adapterId,
-        )
-        return finalize(forced.message.content)
+        return forceFinish(round.forceAnswerDirective ?? FORCE_ANSWER_DIRECTIVE)
       }
       if (round.appendUserMessages) {
         for (const text of round.appendUserMessages) {
@@ -236,7 +286,9 @@ export class AgentLoop extends Service {
 
       const toolCalls = assistant.toolCalls ?? []
       if (toolCalls.length === 0) {
-        return finalize(assistant.content)
+        const settled = await processAnswer(assistant.content)
+        if (settled.kind === 'reenter') continue
+        return settled.result
       }
 
       // toolGate: reject before execution; afterTool: observe after. Both keep
@@ -278,15 +330,8 @@ export class AgentLoop extends Service {
     }
 
     // Cap reached: force a final, tool-free answer so we always terminate.
-    messages.push({ role: 'user', content: FORCE_ANSWER_DIRECTIVE })
-    const finalResponse = await this.ctx.llm.complete(
-      {
-        messages,
-        ...(options.signal ? { signal: options.signal } : {}),
-      },
-      options.adapterId,
-    )
-    return finalize(finalResponse.message.content)
+    return forceFinish(FORCE_ANSWER_DIRECTIVE)
+
   }
 }
 
