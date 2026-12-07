@@ -80,6 +80,56 @@ export function optionalEnv(name: string): string | undefined {
   return value === undefined || value.trim() === '' ? undefined : value
 }
 
+/**
+ * Clean text destined for a tool message body: replace isolated backslash +
+ * incomplete hex escape sequences (a `\u` followed by fewer than 4 hex digits,
+ * or `\x` followed by fewer than 2) with a space, and replace control
+ * characters (except `\n`, `\t`, `\r`) with a space. Legal escapes such as
+ * `\u4e2d` or a surrogate pair `\uD83D\uDE00` are preserved; only truncated,
+ * unparseable sequences are damaged.
+ *
+ * Rationale: a provider can return 400 "unexpected end of hex escape" when a
+ * tool message carries a broken escape, so stray `\u`/`\x` fragments are
+ * neutralized before they reach the model.
+ *
+ * @param text - Raw text (e.g. an extracted page body).
+ * @returns Text with broken escapes and control characters neutralized.
+ */
+export function sanitizeToolText(text: string): string {
+  let out = ''
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!
+    const code = text.charCodeAt(i)
+    // Control chars except \n \t \r -> space.
+    if ((code < 0x20 && ch !== '\n' && ch !== '\t' && ch !== '\r') || code === 0x7f) {
+      out += ' '
+      continue
+    }
+    if (ch === '\\' && (text[i + 1] === 'u' || text[i + 1] === 'x')) {
+      const kind = text[i + 1]!
+      const need = kind === 'u' ? 4 : 2
+      let count = 0
+      let j = i + 2
+      while (count < need && j < text.length && /[0-9a-fA-F]/.test(text[j]!)) {
+        count += 1
+        j += 1
+      }
+      if (count < need) {
+        // Broken escape: replace the whole fragment with a single space.
+        out += ' '
+        i = j - 1
+        continue
+      }
+      // Complete escape: copy verbatim (backslash + kind + `need` hex digits).
+      out += text.slice(i, i + 2 + need)
+      i = i + 2 + need - 1
+      continue
+    }
+    out += ch
+  }
+  return out
+}
+
 /** Shared browser-like User-Agent used by the three search sources and media HEAD checks. */
 export const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'

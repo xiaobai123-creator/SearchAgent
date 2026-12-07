@@ -22,9 +22,12 @@ import type {
   AssistantMessage,
   LlmAdapterId,
   LlmMessage,
+  LlmRequest,
+  LlmResponse,
   LlmToolSchema,
   ToolCall,
 } from '@search-agent/core-llm'
+import { LlmInvalidRequestError } from '@search-agent/core-llm'
 import type { ToolRegistry } from '@search-agent/core-tools'
 import type {
   RunState,
@@ -73,6 +76,9 @@ export interface AgentRunOptions {
 /** The directive injected when the iteration cap is hit. */
 const FORCE_ANSWER_DIRECTIVE =
   '已达到最大工具调用轮数上限。请不要再调用任何工具，直接基于以上已获得的信息给出最终回答。'
+
+/** Replacement body when a tool message trips a 400 invalid_request_error. */
+const OVERSIZED_TOOL_BODY = '正文过长或含不可解析字符，已省略'
 
 /** Project the llm message list to the structural view hooks receive. */
 function toHookMessages(messages: readonly LlmMessage[]): HookMessage[] {
@@ -178,6 +184,29 @@ export class AgentLoop extends Service {
       startedAt,
     })
 
+    /**
+     * Call the model. If it rejects with a 400 invalid_request_error and the
+     * last message is a tool result (the typical malformed-content case),
+     * replace that tool body with a placeholder and retry once. Any other
+     * failure, or a non-tool tail, propagates unchanged.
+     */
+    const completeWithSelfHeal = async (
+      build: () => LlmRequest,
+    ): Promise<LlmResponse> => {
+      try {
+        return await this.ctx.llm.complete(build(), options.adapterId)
+      } catch (error) {
+        const last = messages[messages.length - 1]
+        if (error instanceof LlmInvalidRequestError && last && last.role === 'tool') {
+          // Replace the trailing tool body in the base history, then rebuild the
+          // request (so any per-round system overlay is reapplied) and retry.
+          messages[messages.length - 1] = { ...last, content: OVERSIZED_TOOL_BODY }
+          return this.ctx.llm.complete(build(), options.adapterId)
+        }
+        throw error
+      }
+    }
+
     /** Run postAnswer hooks, recording any answer-note/diagnostic they return. */
     const runPost = async (answer: string): Promise<PostAnswerResult | undefined> => {
       const finalContext: FinalContext = {
@@ -220,12 +249,11 @@ export class AgentLoop extends Service {
         toolfreeRevisionUsed = true
         revisionCount += 1
         messages.push({ role: 'user', content: revision.requestRevision })
-        const revised = await this.ctx.llm.complete(
-          {
+        const revised = await completeWithSelfHeal(
+          () => ({
             messages,
             ...(options.signal ? { signal: options.signal } : {}),
-          },
-          options.adapterId,
+          }),
         )
         const revisedAnswer = revised.message.content
         await runPost(revisedAnswer) // observe the revised answer once
@@ -237,12 +265,11 @@ export class AgentLoop extends Service {
     /** Force a final tool-free answer with an optional custom directive (once). */
     const forceFinish = async (directive: string): Promise<AgentRunResult> => {
       messages.push({ role: 'user', content: directive })
-      const forced = await this.ctx.llm.complete(
-        {
+      const forced = await completeWithSelfHeal(
+        () => ({
           messages,
           ...(options.signal ? { signal: options.signal } : {}),
-        },
-        options.adapterId,
+        }),
       )
       // In a forced (tool-free) turn there are no tools to re-enter with, so a
       // reenter request degrades to a plain result.
@@ -265,20 +292,22 @@ export class AgentLoop extends Service {
       iterations += 1
       const tools = toSchemas(this.ctx.tools)
       // A per-round system overlay (does not mutate history; avoids ballooning).
-      const outbound = round.systemAppend
-        ? messages.map((message) =>
-            message.role === 'system'
-              ? { ...message, content: `${message.content}\n\n${round.systemAppend}` }
-              : message,
-          )
-        : messages
-      const response = await this.ctx.llm.complete(
-        {
-          messages: outbound,
+      // Computed inside the builder so a self-heal retry reapplies it to the
+      // updated base history.
+      const outbound = (): LlmMessage[] =>
+        round.systemAppend
+          ? messages.map((message) =>
+              message.role === 'system'
+                ? { ...message, content: `${message.content}\n\n${round.systemAppend}` }
+                : message,
+            )
+          : messages
+      const response = await completeWithSelfHeal(
+        () => ({
+          messages: outbound(),
           ...(tools.length > 0 ? { tools } : {}),
           ...(options.signal ? { signal: options.signal } : {}),
-        },
-        options.adapterId,
+        }),
       )
 
       const assistant = response.message

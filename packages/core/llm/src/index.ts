@@ -98,6 +98,23 @@ export type LlmStreamChunk =
 /** Typed model-call failure. */
 export class LlmError extends AgentError {}
 
+/**
+ * A 400 invalid_request_error from the provider — typically a request the model
+ * API refuses to parse (for example malformed unicode escapes inside a tool
+ * message). The agent loop may self-heal by replacing the last tool message
+ * body and retrying once.
+ */
+export class LlmInvalidRequestError extends LlmError {
+  /** HTTP status (400). */
+  readonly status: number
+
+  constructor(message: string, status = 400, options?: { cause?: unknown }) {
+    super('DEEPSEEK_INVALID_REQUEST', message, options)
+    this.name = 'LlmInvalidRequestError'
+    this.status = status
+  }
+}
+
 /** An adapter id (for example `deepseek`). Kept as a named alias for call sites. */
 export type LlmAdapterId = string
 

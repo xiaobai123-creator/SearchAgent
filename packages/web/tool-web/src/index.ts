@@ -14,6 +14,7 @@ import type { Context } from 'cordis'
 import type {} from '@search-agent/core-tools'
 import type {} from '@search-agent/web'
 import type { JsonObject } from '@search-agent/core-contracts'
+import { sanitizeToolText } from '@search-agent/core-contracts'
 
 /** Default cap on merged sources returned by one `web_search`. */
 const DEFAULT_SEARCH_MAX_RESULTS = 8
@@ -131,7 +132,8 @@ export function apply(ctx: Context): void {
             '\n说明：标记「已确认可访问」的资产可作为交付；标记「页面候选，未验证」的只能说明是页面中发现的候选，不得声称已验证。'
           : ''
       const spaNote = result.spaShell ? '\n\n（该页面疑似 SPA 壳，正文很少，主要靠脚本渲染。）' : ''
-      const content = `${title}${notice}${result.body.content}${truncNote}${assetNote}${spaNote}`
+      const safeBody = sanitizeToolText(result.body.content)
+      const content = `${title}${notice}${safeBody}${truncNote}${assetNote}${spaNote}`
       const citations = [
         { url: result.url, ...(result.title ? { title: result.title } : {}) },
         ...verified.map((a) => ({ url: a.final_url ?? a.url, ...(a.title ? { title: a.title } : {}) })),

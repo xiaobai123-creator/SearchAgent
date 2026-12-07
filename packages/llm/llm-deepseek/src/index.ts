@@ -22,6 +22,7 @@ import type {
   LlmStopReason,
 } from '@search-agent/core-llm'
 import { LlmError } from '@search-agent/core-llm'
+import { LlmInvalidRequestError } from '@search-agent/core-llm'
 import { optionalEnv, requireEnv } from '@search-agent/core-contracts'
 import type { JsonObject } from '@search-agent/core-contracts'
 
@@ -74,6 +75,27 @@ function parseArguments(raw: string): JsonObject {
   } catch {
     return {}
   }
+}
+
+/**
+ * Extract `error.type` (or top-level `type`) from a JSON error body.
+ * Returns undefined when the body is not JSON or carries no type.
+ */
+function extractErrorType(bodyText: string): string | undefined {
+  try {
+    const parsed = JSON.parse(bodyText) as unknown
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as Record<string, unknown>
+      const inner = obj['error']
+      if (inner && typeof inner === 'object' && typeof (inner as Record<string, unknown>)['type'] === 'string') {
+        return (inner as Record<string, unknown>)['type'] as string
+      }
+      if (typeof obj['type'] === 'string') return obj['type'] as string
+    }
+  } catch {
+    // Not JSON; no type.
+  }
+  return undefined
 }
 
 /** Map a wire `finish_reason` to the seam's stop reason. */
@@ -147,6 +169,15 @@ export class DeepSeekAdapter implements LlmAdapter {
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '')
+      // 400 invalid_request_error: signal a self-healable failure. Recognize only
+      // by status 400 + JSON `type === 'invalid_request_error'` (message text is
+      // unstable and must not be matched).
+      if (response.status === 400) {
+        const errorType = extractErrorType(detail)
+        if (errorType === 'invalid_request_error') {
+          throw new LlmInvalidRequestError(`DeepSeek 400 invalid_request_error：${detail.slice(0, 300)}`, 400)
+        }
+      }
       throw new LlmError(
         'DEEPSEEK_HTTP_ERROR',
         `DeepSeek API 返回 ${response.status}：${detail.slice(0, 500)}`,
