@@ -30,6 +30,8 @@ export interface HookMessage {
   readonly toolCalls?: readonly HookToolCall[]
   readonly toolCallId?: string
   readonly name?: string
+  /** Source URLs backing a tool message (projected from the tool result). */
+  readonly citations?: readonly string[]
 }
 
 /** A citation surfaced from a tool result. */

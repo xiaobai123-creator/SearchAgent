@@ -49,6 +49,44 @@ export interface Citation {
   readonly title?: string
 }
 
+/** Per-provider summary carried on a search step. */
+export interface StepProviderStatus {
+  readonly id: string
+  readonly state: 'success' | 'empty' | 'error' | 'disabled'
+  readonly count: number
+  readonly error_type?: string
+  readonly reason?: string
+}
+
+/** One disclosure step for the TUI (search / fetch / other tool / stop). */
+export interface AgentStep {
+  /** 1-based position. */
+  readonly index: number
+  readonly type: 'search' | 'fetch' | 'tool' | 'stop'
+  readonly toolName: string
+  readonly query?: string
+  readonly url?: string
+  /** Search only: per-provider four-state summary. */
+  readonly providers?: readonly StepProviderStatus[]
+  readonly sourceCount?: number
+  readonly title?: string
+  /** Fetch only: final URL after redirects. */
+  readonly finalUrl?: string
+  readonly statusCode?: number
+  readonly bodyChars?: number
+  /** Fetch only: total / verified media asset counts. */
+  readonly assetCount?: number
+  readonly verifiedCount?: number
+  /** Wall-clock duration of the tool call, ms. */
+  readonly elapsedMs: number
+  readonly ok: boolean
+  /** Failure/rejection reason when `ok` is false. */
+  readonly error?: string
+}
+
+/** Why the run stopped. */
+export type AgentStopReason = 'answered' | 'forced' | 'maxIterations'
+
 /** One agent run's result. */
 export interface AgentRunResult {
   /** The assistant's final answer text. */
@@ -59,6 +97,12 @@ export interface AgentRunResult {
   readonly iterations: number
   /** Structured diagnostics surfaced by strategy hooks (for example groundingViolations). */
   readonly diagnostics?: JsonObject
+  /** Why the run stopped. */
+  readonly stopReason: AgentStopReason
+  /** Per-step disclosure data for the TUI. */
+  readonly steps: readonly AgentStep[]
+  /** Updated conversation history (for multi-turn continuation). */
+  readonly messages: readonly LlmMessage[]
 }
 
 /** Options for one run. */
@@ -71,6 +115,10 @@ export interface AgentRunOptions {
   readonly adapterId?: LlmAdapterId
   /** Cooperative cancellation. */
   readonly signal?: AbortSignal
+  /** Prior conversation history to continue from (multi-turn). */
+  readonly history?: readonly LlmMessage[]
+  /** Called once per completed step (including gate-rejected calls) for live UI. */
+  readonly onStep?: (step: AgentStep) => void
 }
 
 /** The directive injected when the iteration cap is hit. */
@@ -96,7 +144,13 @@ function toHookMessages(messages: readonly LlmMessage[]): HookMessage[] {
             : {}),
         }
       case 'tool':
-        return { role: 'tool', content: message.content, toolCallId: message.toolCallId, ...(message.name ? { name: message.name } : {}) }
+        return {
+          role: 'tool',
+          content: message.content,
+          toolCallId: message.toolCallId,
+          ...(message.name ? { name: message.name } : {}),
+          ...(message.citations ? { citations: message.citations } : {}),
+        }
     }
   })
 }
@@ -136,6 +190,92 @@ function collectCitations(metadata: JsonObject | undefined, into: Citation[]): v
   }
 }
 
+/** Extract the flat citation URL list from a tool result's metadata. */
+function citationsFromMetadata(metadata: JsonObject | undefined): string[] {
+  const raw = metadata?.['citations']
+  if (!Array.isArray(raw)) return []
+  const urls: string[] = []
+  for (const entry of raw) {
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const url = entry['url']
+      if (typeof url === 'string' && url.length > 0) urls.push(url)
+    }
+  }
+  return urls
+}
+
+/** Outcome shape produced for one tool call inside the loop (executed or gated). */
+interface CallOutcome {
+  ok: boolean
+  error?: string | undefined
+  elapsedMs: number
+  metadata?: JsonObject | undefined
+  gated: boolean
+  result?: { content: string; metadata?: JsonObject } | undefined
+}
+
+/**
+ * Build a disclosure step from one tool call and its outcome. Search/fetch get
+ * fields projected from the tool result metadata; a gate rejection is a
+ * distinct `ok:false` step.
+ */
+function stepFromCall(call: ToolCall, outcome: CallOutcome): Omit<AgentStep, 'index'> {
+  const meta = outcome.metadata
+  const kind = meta?.['kind']
+  // Fall back to the tool name when metadata is absent (e.g. a gate rejection
+  // or a failed call), so a rejected web_search still reads as a "search" step.
+  const type: AgentStep['type'] =
+    kind === 'search'
+      ? 'search'
+      : kind === 'fetch'
+        ? 'fetch'
+        : call.name === 'web_search'
+          ? 'search'
+          : call.name === 'web_fetch'
+            ? 'fetch'
+            : 'tool'
+  const base: Omit<AgentStep, 'index'> = {
+    type,
+    toolName: call.name,
+    elapsedMs: outcome.elapsedMs,
+    ok: outcome.ok,
+    ...(outcome.error ? { error: outcome.error } : {}),
+  }
+  if (outcome.gated) return base
+  if (type === 'search') {
+    const query = typeof call.arguments['query'] === 'string' ? (call.arguments['query'] as string) : undefined
+    const providers = Array.isArray(meta?.['providers'])
+      ? (meta!['providers'] as unknown[])
+          .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && !Array.isArray(p))
+          .map((p) => ({
+            id: String(p['id'] ?? ''),
+            state: (p['state'] as StepProviderStatus['state']) ?? 'error',
+            count: typeof p['count'] === 'number' ? (p['count'] as number) : 0,
+            ...(typeof p['error_type'] === 'string' ? { error_type: p['error_type'] as string } : {}),
+            ...(typeof p['reason'] === 'string' ? { reason: p['reason'] as string } : {}),
+          }))
+      : undefined
+    const sourceCount = typeof meta?.['sourceCount'] === 'number' ? (meta['sourceCount'] as number) : undefined
+    return { ...base, ...(query ? { query } : {}), ...(providers ? { providers } : {}), ...(sourceCount !== undefined ? { sourceCount } : {}) }
+  }
+  if (type === 'fetch') {
+    const url = typeof call.arguments['url'] === 'string' ? (call.arguments['url'] as string) : undefined
+    const assets = Array.isArray(meta?.['assets']) ? (meta!['assets'] as unknown[]) : []
+    const assetCount = assets.length
+    const verifiedCount = assets.filter((a) => a && typeof a === 'object' && (a as Record<string, unknown>)['verified'] === true).length
+    return {
+      ...base,
+      ...(url ? { url } : {}),
+      ...(typeof meta?.['url'] === 'string' ? { finalUrl: meta['url'] as string } : {}),
+      ...(typeof meta?.['title'] === 'string' ? { title: meta['title'] as string } : {}),
+      ...(typeof meta?.['statusCode'] === 'number' ? { statusCode: meta['statusCode'] as number } : {}),
+      ...(typeof meta?.['bodyChars'] === 'number' ? { bodyChars: meta['bodyChars'] as number } : {}),
+      ...(assetCount > 0 ? { assetCount, verifiedCount } : {}),
+    }
+  }
+  return base
+}
+
 /**
  * The agent loop service. Depends on `llm` and `tools` services being present.
  */
@@ -161,9 +301,9 @@ export class AgentLoop extends Service {
     }
 
     const startedAt = Date.now()
-    const messages: LlmMessage[] = []
-    if (options.system !== undefined) {
-      messages.push({ role: 'system', content: options.system })
+    const messages: LlmMessage[] = [...(options.history ?? [])]
+    if (options.system !== undefined && !messages.some((m) => m.role === 'system')) {
+      messages.unshift({ role: 'system', content: options.system })
     }
     messages.push({ role: 'user', content: question })
 
@@ -175,6 +315,15 @@ export class AgentLoop extends Service {
     let toolfreeRevisionUsed = false
     const answerNotes: string[] = []
     const diagnostics: JsonObject = {}
+    const steps: AgentStep[] = []
+    let stopReason: AgentStopReason = 'answered'
+
+    /** Record one disclosure step and notify a live listener. */
+    const recordStep = (step: Omit<AgentStep, 'index'>): void => {
+      const full: AgentStep = { index: steps.length + 1, ...step }
+      steps.push(full)
+      options.onStep?.(full)
+    }
 
     /** Current run state snapshot for hook calls. */
     const snapshot = (): RunState => ({
@@ -227,6 +376,9 @@ export class AgentLoop extends Service {
       citations: dedupeCitations(citations),
       iterations,
       ...(Object.keys(diagnostics).length > 0 ? { diagnostics } : {}),
+      stopReason,
+      steps,
+      messages,
     })
 
     /**
@@ -263,7 +415,8 @@ export class AgentLoop extends Service {
     }
 
     /** Force a final tool-free answer with an optional custom directive (once). */
-    const forceFinish = async (directive: string): Promise<AgentRunResult> => {
+    const forceFinish = async (directive: string, reason: AgentStopReason = 'forced'): Promise<AgentRunResult> => {
+      stopReason = reason
       messages.push({ role: 'user', content: directive })
       const forced = await completeWithSelfHeal(
         () => ({
@@ -326,40 +479,58 @@ export class AgentLoop extends Service {
         toolCalls.map(async (call) => {
           const gate = await this.ctx.hooks.checkToolGate(toHookCall(call), snapshot())
           if (!gate.allow) {
-            return { ok: false as const, error: gate.reason ?? '工具调用被策略拒绝。' }
+            return {
+              ok: false as const,
+              error: gate.reason ?? '工具调用被策略拒绝。',
+              elapsedMs: 0,
+              metadata: undefined,
+              gated: true,
+            }
           }
+          const t0 = Date.now()
           const outcome = await this.ctx.tools.execute(call.name, call.arguments, options.signal)
+          const elapsedMs = Date.now() - t0
           const hookOutcome: HookToolOutcome = outcome.ok
             ? { ok: true, content: outcome.result.content, ...(outcome.result.metadata ? { metadata: outcome.result.metadata } : {}) }
             : { ok: false, content: `工具执行失败: ${outcome.error}` }
           await this.ctx.hooks.runAfterTool(toHookCall(call), hookOutcome, snapshot())
-          return outcome
+          return {
+            ok: outcome.ok,
+            error: outcome.ok ? undefined : outcome.error,
+            elapsedMs,
+            metadata: outcome.ok ? outcome.result.metadata : undefined,
+            gated: false,
+            result: outcome.ok ? outcome.result : undefined,
+          }
         }),
       )
       toolCalls.forEach((call, index) => {
-        const outcome = outcomes[index]!
+        const o = outcomes[index]!
         toolCallCount += 1
-        if (outcome.ok) {
-          collectCitations(outcome.result.metadata, citations)
+        const citationsForCall = o.metadata ? citationsFromMetadata(o.metadata) : []
+        if (o.ok) {
+          collectCitations(o.metadata, citations)
           messages.push({
             role: 'tool',
             toolCallId: call.id,
             name: call.name,
-            content: outcome.result.content,
+            content: o.result!.content,
+            ...(citationsForCall.length > 0 ? { citations: citationsForCall } : {}),
           })
         } else {
           messages.push({
             role: 'tool',
             toolCallId: call.id,
             name: call.name,
-            content: `工具执行失败: ${outcome.error}`,
+            content: `工具执行失败: ${o.error}`,
           })
         }
+        recordStep(stepFromCall(call, o))
       })
     }
 
     // Cap reached: force a final, tool-free answer so we always terminate.
-    return forceFinish(FORCE_ANSWER_DIRECTIVE)
+    return forceFinish(FORCE_ANSWER_DIRECTIVE, 'maxIterations')
 
   }
 }

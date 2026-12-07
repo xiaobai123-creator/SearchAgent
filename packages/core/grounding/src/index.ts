@@ -63,11 +63,26 @@ function firstUserMessage(final: FinalContext): string {
  * @param question - The user's question (its URLs are also allowed).
  * @returns Raw URLs in the answer whose normalized form is not allowed.
  */
-export function findFabricatedUrls(answer: string, citations: readonly string[], question: string): string[] {
+export function findFabricatedUrls(
+  answer: string,
+  citations: readonly string[],
+  question: string,
+  historyCitations: readonly string[] = [],
+): string[] {
   const allowed = new Set<string>()
   for (const url of citations) allowed.add(normalizeUrl(url))
+  for (const url of historyCitations) allowed.add(normalizeUrl(url))
   for (const url of extractUrls(question)) allowed.add(normalizeUrl(url))
   return extractUrls(answer).filter((url) => !allowed.has(normalizeUrl(url)))
+}
+
+/** Historic source URLs from earlier turns' tool messages (multi-turn allowed set). */
+function historyCitationUrls(final: FinalContext): string[] {
+  const urls: string[] = []
+  for (const message of final.messages) {
+    if (message.role === 'tool' && message.citations) urls.push(...message.citations)
+  }
+  return urls
 }
 
 /**
@@ -82,7 +97,9 @@ export function apply(ctx: Context): void {
   ctx.effect(() =>
     ctx.hooks.registerPostAnswer((final: FinalContext) => {
       const citations = final.citations.map((citation) => citation.url)
-      const fabricated = findFabricatedUrls(final.answer, citations, firstUserMessage(final))
+      // Allowed set spans this turn's citations, URLs previously fetched in
+      // earlier turns (grounded), and URLs in the question.
+      const fabricated = findFabricatedUrls(final.answer, citations, firstUserMessage(final), historyCitationUrls(final))
       if (fabricated.length === 0) return undefined
 
       const pass = passes.get(final.startedAt) ?? 0

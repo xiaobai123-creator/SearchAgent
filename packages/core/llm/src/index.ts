@@ -53,6 +53,12 @@ export interface ToolMessage {
   readonly name?: string
   /** Text result; on failure, a readable error description. */
   readonly content: string
+  /**
+   * Source URLs backing this tool result (for web search/fetch). Carried so a
+   * later turn can treat previously-fetched URLs as grounded; providers ignore
+   * it on the wire.
+   */
+  readonly citations?: readonly string[]
 }
 
 /** Every message kind the seam exchanges with an adapter. */
