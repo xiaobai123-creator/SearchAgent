@@ -36,3 +36,11 @@ Thumbs.db
 .turbo/
 .eslintcache
 .cache/
+
+# Eval run artifacts (one-off logs/scripts; the locked question set is tracked)
+eval/results-*
+eval/run-*.log
+eval/runner.out
+eval/analyze.cjs
+eval/run_eval.sh
+eval/show.cjs
