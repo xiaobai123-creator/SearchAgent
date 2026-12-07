@@ -4,7 +4,7 @@ import { LlmRuntime } from '@search-agent/core-llm'
 import type { LlmAdapter, LlmRequest, LlmResponse, ToolCall } from '@search-agent/core-llm'
 import { ToolRegistry } from '@search-agent/core-tools'
 import type { JsonObject } from '@search-agent/core-contracts'
-import { AgentLoop } from '@search-agent/core-agent-loop'
+import { AgentLoop, DefaultHooks } from '@search-agent/core-agent-loop'
 
 /**
  * A scripted fake LLM adapter: returns queued responses in order and records
@@ -28,6 +28,7 @@ async function makeTree(adapter: LlmAdapter): Promise<Context> {
   const ctx = new Context()
   await ctx.use(LlmRuntime)
   await ctx.use(ToolRegistry)
+  await ctx.use(DefaultHooks)
   await ctx.use(AgentLoop)
   ctx.llm.register(adapter)
   return ctx

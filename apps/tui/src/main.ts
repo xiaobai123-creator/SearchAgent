@@ -9,7 +9,7 @@
  */
 
 import { config as loadEnv } from 'dotenv'
-import { assemble } from './assemble.ts'
+import { createApp } from './app.ts'
 
 /** System prompt guiding the retrieval agent. */
 const SYSTEM_PROMPT = [
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   loadEnv()
   const question = await readQuestion(process.argv)
 
-  const ctx = await assemble()
+  const ctx = await createApp()
   try {
     const result = await ctx.agentLoop.run(question, { system: SYSTEM_PROMPT })
     console.log('\n=== 回答 ===\n')

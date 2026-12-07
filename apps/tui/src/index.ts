@@ -4,4 +4,5 @@
  * @module @search-agent/tui
  */
 
-export { assemble } from './assemble.ts'
+export { createApp, DEFAULT_PROFILE } from './app.ts'
+export type { AppProfile } from './app.ts'

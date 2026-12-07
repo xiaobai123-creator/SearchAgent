@@ -212,6 +212,9 @@ importers:
       '@search-agent/core-contracts':
         specifier: workspace:*
         version: link:../../packages/core/contracts
+      '@search-agent/core-hooks':
+        specifier: workspace:*
+        version: link:../../packages/core/hooks
       '@search-agent/core-llm':
         specifier: workspace:*
         version: link:../../packages/core/llm
@@ -245,6 +248,9 @@ importers:
       '@search-agent/core-contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@search-agent/core-hooks':
+        specifier: workspace:*
+        version: link:../hooks
       '@search-agent/core-llm':
         specifier: workspace:*
         version: link:../llm
@@ -256,6 +262,15 @@ importers:
         version: 4.0.0-rc.14
 
   packages/core/contracts: {}
+
+  packages/core/hooks:
+    dependencies:
+      '@search-agent/core-contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      cordis:
+        specifier: 4.0.0-rc.14
+        version: 4.0.0-rc.14
 
   packages/core/llm:
     dependencies:

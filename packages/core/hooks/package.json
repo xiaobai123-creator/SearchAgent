@@ -1,0 +1,16 @@
+{
+  "name": "@search-agent/core-hooks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Strategy hook seam (ctx.hooks): typed RunState and four hooks (beforeRound, toolGate, afterTool, postAnswer). Strategy plugins depend only on this package, never on the loop implementation.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@search-agent/core-contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

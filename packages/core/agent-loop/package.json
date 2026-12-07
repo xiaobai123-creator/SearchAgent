@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@search-agent/core-contracts": "workspace:*",
+    "@search-agent/core-hooks": "workspace:*",
     "@search-agent/core-llm": "workspace:*",
     "@search-agent/core-tools": "workspace:*"
   },

@@ -8,6 +8,7 @@ import { defineConfig } from 'tsdown'
 export default defineConfig({
   entry: [
     'packages/core/contracts/src/index.ts',
+    'packages/core/hooks/src/index.ts',
     'packages/core/llm/src/index.ts',
     'packages/core/tools/src/index.ts',
     'packages/core/session/src/index.ts',

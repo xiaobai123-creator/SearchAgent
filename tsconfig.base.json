@@ -23,6 +23,7 @@
     "sourceMap": true,
     "paths": {
       "@search-agent/core-contracts": ["./packages/core/contracts/src/index.ts"],
+      "@search-agent/core-hooks": ["./packages/core/hooks/src/index.ts"],
       "@search-agent/core-llm": ["./packages/core/llm/src/index.ts"],
       "@search-agent/core-tools": ["./packages/core/tools/src/index.ts"],
       "@search-agent/core-session": ["./packages/core/session/src/index.ts"],
