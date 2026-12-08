@@ -5,6 +5,10 @@ import {
   toStepSummary,
   toStepDetail,
   reduceCollapse,
+  reduceCitations,
+  parseCommand,
+  summaryLine,
+  hostnameOf,
   formatStopReason,
   formatViolations,
   formatCount,
@@ -63,7 +67,7 @@ describe('toStepSummary', () => {
     expect(line).toContain('读取《页面标题》')
     expect(line).toContain('8.2k 字')
     expect(line).toContain('4 项媒体')
-    expect(line).toContain('1 已验证')
+    expect(line).toContain('✓已验证') // unified suffix, no "(N 已验证)"
   })
   it('renders gate-rejected step as ok:false with reason', () => {
     const line = toStepSummary(gatedStep)
@@ -124,5 +128,64 @@ describe('formatters', () => {
   it('formatCount compacts thousands', () => {
     expect(formatCount(8200)).toBe('8.2k')
     expect(formatCount(999)).toBe('999')
+  })
+})
+
+describe('parseCommand', () => {
+  it('recognizes known commands', () => {
+    expect(parseCommand('/help').kind).toBe('help')
+    expect(parseCommand('/status').kind).toBe('status')
+    expect(parseCommand('/model').kind).toBe('model')
+    expect(parseCommand('/all').kind).toBe('all')
+    expect(parseCommand('/clear').kind).toBe('clear')
+    expect(parseCommand('/quit').kind).toBe('quit')
+  })
+  it('treats unknown slash input as unknown', () => {
+    expect(parseCommand('/nope').kind).toBe('unknown')
+  })
+  it('treats plain text as a message', () => {
+    const p = parseCommand('  APEC 帽子菜是什么 ')
+    expect(p.kind).toBe('message')
+    expect(p.arg).toBe('APEC 帽子菜是什么')
+  })
+})
+
+describe('reduceCitations', () => {
+  it('defaults collapsed and toggles', () => {
+    let s = { expanded: false }
+    s = reduceCitations(s, { type: 'toggle' })
+    expect(s.expanded).toBe(true)
+    s = reduceCitations(s, { type: 'toggle' })
+    expect(s.expanded).toBe(false)
+    s = reduceCitations({ expanded: true }, { type: 'reset' })
+    expect(s.expanded).toBe(false)
+  })
+})
+
+describe('summaryLine', () => {
+  it('counts ok fetch/search steps and rounds seconds', () => {
+    const steps: AgentStep[] = [
+      { ...fetchStep, ok: true },
+      { ...fetchStep, ok: true },
+      { ...fetchStep, ok: false },
+      { ...searchStep, ok: true },
+    ]
+    expect(summaryLine(steps, 4200)).toBe('检索完成：阅读 2 篇正文 · 搜索 1 次 · 用时 4 秒')
+  })
+})
+
+describe('hostnameOf', () => {
+  it('returns host and never a bare full URL as the fallback', () => {
+    expect(hostnameOf('https://www.python.org/downloads/')).toBe('www.python.org')
+  })
+})
+
+describe('fetch title fallback in summary', () => {
+  it('shows hostname when title missing (no bare URL)', () => {
+    const { title: _omit, ...rest } = fetchStep
+    const noTitle: AgentStep = { ...rest, url: 'https://www.python.org/downloads/' }
+    const line = toStepSummary(noTitle)
+    expect(line).toContain('www.python.org')
+    expect(line).not.toContain('https://www.python.org')
   })
 })

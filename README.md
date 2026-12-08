@@ -55,6 +55,33 @@ cp .env.example .env   # 填入 DEEPSEEK_API_KEY 和 TAVILY_API_KEY
 pnpm dev -- "你的问题"
 ```
 
+### 交互模式 / 单题模式
+
+```sh
+pnpm dev                 # 进入交互式 TUI（banner + 检索过程可折叠）
+pnpm dev -- "你的问题"    # 单题模式（纯文本输出；评测脚本依赖此格式）
+pnpm dev -- --once "问题" # 同上，显式 --once
+```
+
+交互界面斜杠命令：`/help` `/status` `/model` `/all` `/clear` `/quit`。
+
+### 全局安装（任意目录运行 `searchagent`）
+
+**当前支持：开发态全局安装（`pnpm add -g .` 将本地仓库以链接方式装到全局）。**
+
+```sh
+# 方式一：手动
+pnpm install
+pnpm add -g .               # 之后任意目录可执行 searchagent
+
+# 方式二：一键脚本（会检查 node≥24 / pnpm，并处理 PNPM_HOME）
+bash install.sh
+```
+
+> 说明：本轮仅保证上述「开发态全局安装」真实可用（bin 薄壳用仓库内 tsx 运行 TS 入口）。
+> pnpm 12 的 `pnpm link` 已移除 `--global`，故用等价的 `pnpm add -g .`。
+> 从 **npm registry 发布包**（`npm i -g searchagent`）所需的构建产物打包**尚未支持**，将在 M5 发布轮处理。
+
 ### 脚本
 
 ```sh

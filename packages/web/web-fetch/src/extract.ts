@@ -41,18 +41,36 @@ export function extractArticle(html: string, url: string): ExtractedArticle {
   const reader = new Readability(document)
   const article = reader.parse()
 
+  // Title fallback chain: readability → og:title → document.title → URL hostname.
+  const ogTitle = document.querySelector('meta[property="og:title"]')?.getAttribute('content')?.trim() ?? ''
+  const docTitle = document.title?.trim() ?? ''
+  let hostname = ''
+  try {
+    hostname = new URL(url).hostname
+  } catch {
+    hostname = ''
+  }
+  const titleOf = (readabilityTitle?: string | null): string | undefined => {
+    for (const candidate of [readabilityTitle?.trim(), ogTitle, docTitle, hostname]) {
+      if (candidate && candidate.length > 0) return candidate
+    }
+    return undefined
+  }
+
   if (article && typeof article.textContent === 'string' && article.textContent.trim().length > 0) {
     const text = article.textContent.replace(/\n{3,}/g, '\n\n').trim()
+    const title = titleOf(article.title)
     return {
-      ...(article.title ? { title: article.title.trim() } : {}),
+      ...(title ? { title } : {}),
       text,
       fallback: false,
     }
   }
 
   const bodyText = (document.body?.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const title = titleOf()
   return {
-    ...(document.title ? { title: document.title.trim() } : {}),
+    ...(title ? { title } : {}),
     text: bodyText,
     fallback: true,
   }

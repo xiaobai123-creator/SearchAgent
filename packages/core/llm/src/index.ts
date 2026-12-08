@@ -139,6 +139,8 @@ export interface LlmAdapter {
    * without changing this interface's consumers.
    */
   stream?(request: LlmRequest): AsyncIterable<LlmStreamChunk>
+  /** Optional read-only self-description (id + current model/baseUrl) for diagnostics. */
+  describe?(): { id: string; model?: string; baseUrl?: string }
 }
 
 declare module 'cordis' {
@@ -206,6 +208,21 @@ export class LlmRuntime extends Service {
    */
   async complete(request: LlmRequest, adapterId?: string): Promise<LlmResponse> {
     return this.resolve(adapterId).complete(request)
+  }
+
+  /**
+   * Read-only description of the selected adapter (for the TUI status view).
+   * Reuses the same selection rules as `complete()`. Never calls the network.
+   *
+   * @param adapterId - Optional adapter id; defaults to the sole adapter.
+   * @returns `{ id, model?, baseUrl? }`, or `undefined` when no adapter is registered.
+   * @throws LlmError when selection fails (multiple adapters without an id, or an unknown id).
+   */
+  describe(adapterId?: string): { id: string; model?: string; baseUrl?: string } | undefined {
+    if (this.adapters.size === 0) return undefined
+    const adapter = this.resolve(adapterId)
+    const described = adapter.describe?.()
+    return described ?? { id: adapter.id }
   }
 }
 

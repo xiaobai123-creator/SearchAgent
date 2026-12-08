@@ -130,6 +130,11 @@ export class DeepSeekAdapter implements LlmAdapter {
     this.model = config?.model ?? optionalEnv('DEEPSEEK_MODEL') ?? DEFAULT_MODEL
   }
 
+  /** Read-only self-description for the TUI status view (no network). */
+  describe(): { id: string; model: string; baseUrl: string } {
+    return { id: this.id, model: this.model, baseUrl: this.baseUrl }
+  }
+
   async complete(request: LlmRequest): Promise<LlmResponse> {
     const body: Record<string, unknown> = {
       model: request.model ?? this.model,

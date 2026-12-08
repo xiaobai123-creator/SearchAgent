@@ -33,3 +33,24 @@ describe('strategy package architecture red line', () => {
     }
   })
 })
+
+/** Consumer red line: tool-web must not import any concrete provider package. */
+const PROVIDER_FORBIDDEN = [
+  '@search-agent/llm-deepseek',
+  '@search-agent/web-search',
+  '@search-agent/web-search-deepseek',
+  '@search-agent/web-search-bing-rss',
+  '@search-agent/web-fetch',
+]
+
+describe('consumer architecture red line', () => {
+  it('tool-web sources never import a provider package', () => {
+    const dir = 'packages/web/tool-web/src'
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+      const source = readFileSync(join(dir, file), 'utf8')
+      for (const forbidden of PROVIDER_FORBIDDEN) {
+        expect(source.includes(`from '${forbidden}'`), `${dir}/${file} imports ${forbidden}`).toBe(false)
+      }
+    }
+  })
+})

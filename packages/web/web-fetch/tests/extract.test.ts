@@ -38,4 +38,22 @@ describe('extractArticle', () => {
     // Either readability succeeds or the fallback path always yields some text.
     expect(result.text.length).toBeGreaterThan(0)
   })
+
+  it('falls back to og:title when readability has no title', () => {
+    const html = `<html><head><meta property="og:title" content="OG 标题"><title>Doc 标题</title></head><body><p>x</p></body></html>`
+    const result = extractArticle(html, 'https://example.com/a')
+    expect(result.title).toBe('OG 标题')
+  })
+
+  it('falls back to document.title when no readability/og title', () => {
+    const html = `<html><head><title>仅 Doc 标题</title></head><body><p>${'内容'.repeat(40)}</p></body></html>`
+    const result = extractArticle(html, 'https://example.com/a')
+    expect(result.title).toBe('仅 Doc 标题')
+  })
+
+  it('falls back to URL hostname when no title anywhere', () => {
+    const html = `<html><head></head><body><p>${'内容'.repeat(40)}</p></body></html>`
+    const result = extractArticle(html, 'https://bare-host.example/path')
+    expect(result.title).toBe('bare-host.example')
+  })
 })

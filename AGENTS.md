@@ -66,8 +66,8 @@
 
 | 项 | 值 |
 |---|---|
-| 当前轮次 | 初始化（活文档建立） |
-| 任务书存档 | `docs/taskbooks/`（初始化任务本身作为 spec 说明,见 §5 第 0 轮） |
+| 当前轮次 | M3 收尾打磨轮 v2（+v2.1 增补） |
+| 任务书存档 | `docs/taskbooks/2026-12-08-m3-polish-v2.md`、`docs/taskbooks/2026-12-08-m3-polish-v2.1-amendment.md` |
 | 状态机 | 已接收 → 实现中 → 已申报 → 验收通过（当前:**已申报**） |
 
 > 每轮更新此行:轮次名 / 任务书存档路径 / 状态。
@@ -80,6 +80,7 @@
 
 | 日期 | 轮次 / 任务书版本 | 改动文件 | 测试数 | 偏差 | 验收 |
 |---|---|---|---|---|---|
+| 2026-12-09 | M3 打磨 v2 + v2.1 | TUI 主题/banner/命令/全局安装；三 seam 只读（WebRuntime.searchAvailability、DeepSeekAdapter.describe、LlmRuntime.describe）；extract 标题回退链；bin/install.sh、package.json(name→searchagent, 0.1.0) | 126 全绿 | 3 项（见申报：`pnpm link --global`→`pnpm add -g .`；spinner/banner 颜色取最近角色；profile 写法为 install.sh 追加 PNPM 段） | 待审查方 SSH 验收 |
 | 2026-12-08 | 初始化:活文档（本任务） | `AGENTS.md`、`docs/taskbooks/2026-12-08-initialize-agents-doc-v1.md` | 106（未改代码） | 无 | 待审查方确认 |
 | 2026-12-07 | M3 交互式 TUI（历史，`4f94afe`） | `apps/tui/src/{main,index,view-model}.ts`、`apps/tui/src/ui/{App,StepList}.tsx`、`packages/core/agent-loop/src/index.ts`、`packages/core/grounding/src/index.ts`、`packages/core/hooks/src/index.ts`、`packages/core/llm/src/index.ts`、测试 | 106 全绿 | 无 | 已推送 |
 | 2026-12-07 | M2 阶段2 多源/SSRF/媒体/planning（历史，`5d852c1`） | 多个新增包与改动 | 83 全绿 | 3 项（已批准） | 已推送 |

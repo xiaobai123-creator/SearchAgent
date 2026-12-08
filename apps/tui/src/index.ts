@@ -9,9 +9,30 @@ export type { AppProfile } from './app.ts'
 export {
   toStepSummary,
   toStepDetail,
+  stepSummarySegments,
+  stepDetailSegments,
+  segmentsToText,
+  colorizeSegments,
   reduceCollapse,
+  reduceCitations,
+  parseCommand,
+  summaryLine,
+  hostnameOf,
   formatStopReason,
   formatViolations,
   formatCount,
+  ROLE_TO_INK_COLOR,
 } from './view-model.ts'
-export type { CollapseState, CollapseAction, Palette } from './view-model.ts'
+export type {
+  CollapseState,
+  CollapseAction,
+  Palette,
+  Segment,
+  ColorRole,
+  CitationState,
+  ParsedCommand,
+  CommandKind,
+} from './view-model.ts'
+export { runCli, runOnce, loadEnvFiles, buildStatus } from './cli.ts'
+export type { StatusInfo } from './cli.ts'
+export { BANNER_ART, BANNER_SUBTITLE, BANNER_TIP, bannerWidth, readPackageVersion } from './banner.ts'

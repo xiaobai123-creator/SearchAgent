@@ -1,38 +1,74 @@
 /**
- * Pure view-model helpers for the interactive TUI: turn structured AgentStep /
- * run data into strings and collapse-state transitions. No React, no terminal
- * side effects, so everything here is unit-testable.
- *
- * Color is passed in via an optional palette so styling can be layered later
- * without hard-coding ANSI colors here.
+ * Pure view-model helpers for the interactive TUI. No React, no terminal side
+ * effects. Produces either plain text (for tests) or role-tagged segments (for
+ * colored rendering by components). Colors are never hard-coded here; roles map
+ * to ink colors via {@link ROLE_TO_INK_COLOR}.
  *
  * @module @search-agent/tui/view-model
  */
 
 import type { AgentStep, AgentStopReason, StepProviderStatus } from '@search-agent/core-agent-loop'
 
-/** Optional color functions; identity by default so tests assert plain text. */
+/** Color keys available in the palette (ink-native names). */
 export interface Palette {
   readonly blue?: (s: string) => string
   readonly cyan?: (s: string) => string
-  readonly dim?: (s: string) => string
+  readonly white?: (s: string) => string
+  readonly gray?: (s: string) => string
   readonly green?: (s: string) => string
   readonly red?: (s: string) => string
   readonly yellow?: (s: string) => string
 }
 
-const identity = (s: string): string => s
-const noopPalette: Required<Palette> = {
-  blue: identity,
-  cyan: identity,
-  dim: identity,
-  green: identity,
-  red: identity,
-  yellow: identity,
+/** Semantic color roles (blue-white theme). */
+export type ColorRole = 'accent' | 'ok' | 'err' | 'skip' | 'answer' | 'citation' | 'dim' | 'plain'
+
+/** Role → ink color name. Components use this; no component hard-codes colors. */
+export const ROLE_TO_INK_COLOR: Record<ColorRole, string | undefined> = {
+  accent: 'blue',
+  ok: 'cyan',
+  err: 'red',
+  skip: 'gray',
+  answer: 'white',
+  citation: 'blue',
+  dim: 'gray',
+  plain: undefined,
 }
 
-function pal(p?: Palette): Required<Palette> {
-  return { ...noopPalette, ...(p ?? {}) }
+/** Role → color key (used by the identity palette for plain-text rendering). */
+const ROLE_TO_KEY: Record<ColorRole, keyof Palette> = {
+  accent: 'blue',
+  ok: 'cyan',
+  err: 'red',
+  skip: 'gray',
+  answer: 'white',
+  citation: 'blue',
+  dim: 'gray',
+  plain: 'white',
+}
+
+const identity = (s: string): string => s
+
+/** A colored span: text + its semantic role. */
+export interface Segment {
+  readonly text: string
+  readonly role: ColorRole
+}
+
+/** Render segments to plain text (tests + fallback). */
+export function segmentsToText(segments: readonly Segment[]): string {
+  return segments.map((s) => s.text).join('')
+}
+
+/** Apply a palette to segments (identity palette by default → plain text). */
+export function colorizeSegments(segments: readonly Segment[], palette?: Palette): string {
+  return segments
+    .map((seg) => {
+      const key = ROLE_TO_KEY[seg.role]
+      const fn = palette?.[key] ?? identity
+      return fn(seg.text)
+    })
+    .join('')
 }
 
 /** Format a character count compactly (e.g. 8200 -> "8.2k"). */
@@ -42,62 +78,89 @@ export function formatCount(n: number): string {
   return String(n)
 }
 
-/** Provider state marker: success ✓, empty ○, error ✗, disabled –. */
-function providerMark(p: StepProviderStatus, colors: Required<Palette>): string {
-  switch (p.state) {
-    case 'success':
-      return `${p.id}${colors.blue('✓')}`
-    case 'empty':
-      return `${p.id}${colors.dim('○')}`
-    case 'error':
-      return `${p.id}${colors.red('✗')}`
-    case 'disabled':
-      return `${p.id}${colors.dim('–')}`
+/** Hostname of a URL, or the raw string when unparseable. Never returns a bare full URL. */
+export function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url
   }
 }
 
-/** Compact one-line summary for a step row. */
-export function toStepSummary(step: AgentStep, palette?: Palette): string {
-  const c = pal(palette)
-  const n = `[${step.index}]`
+/** The four-state marker for a provider, as a colored segment. */
+function providerSegment(p: StepProviderStatus): Segment {
+  const mark: ColorRole = p.state === 'success' ? 'ok' : p.state === 'error' ? 'err' : 'skip'
+  const glyph = p.state === 'success' ? '✓' : p.state === 'error' ? '✗' : p.state === 'empty' ? '○' : '–'
+  return { text: `${p.id}${glyph}`, role: mark }
+}
+
+/** Step summary as role-tagged segments (single line). */
+export function stepSummarySegments(step: AgentStep): Segment[] {
+  const segs: Segment[] = [{ text: `[${step.index}]`, role: 'dim' }, { text: ' ', role: 'plain' }]
   if (!step.ok) {
     const reason = step.error ?? '失败'
     const label = step.type === 'fetch' ? '读取' : step.type === 'search' ? '搜索' : step.toolName
-    return `${c.dim(n)} ${c.red('✗')} ${label} · ${reason}`
+    segs.push({ text: '✗', role: 'err' }, { text: ` ${label} · `, role: 'plain' }, { text: reason, role: 'err' })
+    return segs
   }
   if (step.type === 'search') {
-    const providers = (step.providers ?? []).map((p) => providerMark(p, c)).join(' ')
-    const count = step.sourceCount !== undefined ? ` · ${step.sourceCount} 条` : ''
-    return `${c.dim(n)} 搜索 "${step.query ?? ''}"${providers ? ` · ${providers}` : ''}${count}`
+    segs.push({ text: '搜索 ', role: 'accent' }, { text: `"${step.query ?? ''}"`, role: 'plain' })
+    if (step.providers && step.providers.length > 0) {
+      segs.push({ text: ' · ', role: 'dim' })
+      step.providers.forEach((p, i) => {
+        if (i > 0) segs.push({ text: ' ', role: 'plain' })
+        segs.push(providerSegment(p))
+      })
+    }
+    if (step.sourceCount !== undefined) segs.push({ text: ` · ${step.sourceCount} 条`, role: 'dim' })
+    return segs
   }
   if (step.type === 'fetch') {
-    const label = step.title ? `《${step.title}》` : step.url ?? ''
-    const chars = step.bodyChars !== undefined ? ` · ${formatCount(step.bodyChars)} 字` : ''
-    let media = ''
+    const label = step.title ? `《${step.title}》` : hostnameOf(step.url ?? '')
+    segs.push({ text: '读取', role: 'accent' }, { text: label, role: 'accent' })
+    if (step.bodyChars !== undefined) segs.push({ text: ` · ${formatCount(step.bodyChars)} 字`, role: 'dim' })
     if (step.assetCount) {
-      media = ` · ${step.assetCount} 项媒体`
-      if (step.verifiedCount) media += c.blue(`(${step.verifiedCount} 已验证)`)
+      segs.push({ text: ` · ${step.assetCount} 项媒体`, role: 'dim' })
+      if (step.verifiedCount) segs.push({ text: '✓已验证', role: 'ok' })
     }
-    return `${c.dim(n)} 读取${label}${chars}${media}`
+    return segs
   }
-  return `${c.dim(n)} ${step.toolName}`
+  segs.push({ text: step.toolName, role: 'accent' })
+  return segs
 }
 
-/** Multi-line detail lines for an expanded step. */
-export function toStepDetail(step: AgentStep, palette?: Palette): string[] {
-  const c = pal(palette)
-  const lines: string[] = []
-  lines.push(`${c.cyan('类型')}: ${step.type}  ${c.cyan('工具')}: ${step.toolName}  ${c.cyan('耗时')}: ${step.elapsedMs}ms`)
-  if (step.query) lines.push(`${c.cyan('搜索词')}: ${step.query}`)
-  if (step.url) lines.push(`${c.cyan('抓取 URL')}: ${step.url}`)
-  if (step.finalUrl && step.finalUrl !== step.url) lines.push(`${c.cyan('终态 URL')}: ${step.finalUrl}`)
-  if (step.statusCode !== undefined) lines.push(`${c.cyan('HTTP')}: ${step.statusCode}`)
-  if (step.bodyChars !== undefined) lines.push(`${c.cyan('正文')}: ${step.bodyChars} 字`)
+/** Step summary plain text (for tests / non-color contexts). */
+export function toStepSummary(step: AgentStep, palette?: Palette): string {
+  return palette ? colorizeSegments(stepSummarySegments(step), palette) : segmentsToText(stepSummarySegments(step))
+}
+
+/** Step detail as lines of role-tagged segments. */
+export function stepDetailSegments(step: AgentStep): Segment[][] {
+  const line = (...segs: Segment[]): Segment[] => segs
+  const lines: Segment[][] = []
+  lines.push(
+    line(
+      { text: '类型', role: 'accent' },
+      { text: `: ${step.type}  `, role: 'plain' },
+      { text: '工具', role: 'accent' },
+      { text: `: ${step.toolName}  `, role: 'plain' },
+      { text: '耗时', role: 'accent' },
+      { text: `: ${step.elapsedMs}ms`, role: 'dim' },
+    ),
+  )
+  if (step.query) lines.push(line({ text: '搜索词', role: 'accent' }, { text: `: ${step.query}`, role: 'plain' }))
+  if (step.url) lines.push(line({ text: '抓取 URL', role: 'accent' }, { text: `: ${step.url}`, role: 'plain' }))
+  if (step.finalUrl && step.finalUrl !== step.url)
+    lines.push(line({ text: '终态 URL', role: 'accent' }, { text: `: ${step.finalUrl}`, role: 'plain' }))
+  if (step.statusCode !== undefined)
+    lines.push(line({ text: 'HTTP', role: 'accent' }, { text: `: ${step.statusCode}`, role: 'dim' }))
+  if (step.bodyChars !== undefined)
+    lines.push(line({ text: '正文', role: 'accent' }, { text: `: ${step.bodyChars} 字`, role: 'dim' }))
   if (step.providers && step.providers.length > 0) {
-    lines.push(`${c.cyan('来源四态')}:`)
+    lines.push(line({ text: '来源四态', role: 'accent' }, { text: ':', role: 'plain' }))
     for (const p of step.providers) {
-      const mark =
-        p.state === 'success' ? c.blue('✓') : p.state === 'error' ? c.red('✗') : p.state === 'empty' ? c.dim('○') : c.dim('–')
+      const mark: ColorRole = p.state === 'success' ? 'ok' : p.state === 'error' ? 'err' : 'skip'
+      const glyph = p.state === 'success' ? '✓' : p.state === 'error' ? '✗' : p.state === 'empty' ? '○' : '–'
       const extra = [
         `${p.count} 条`,
         p.error_type ? `error_type=${p.error_type}` : '',
@@ -105,12 +168,29 @@ export function toStepDetail(step: AgentStep, palette?: Palette): string[] {
       ]
         .filter(Boolean)
         .join(' ')
-      lines.push(`  ${mark} ${p.id} (${p.state}) ${extra}`)
+      lines.push(
+        line(
+          { text: `  ${glyph} `, role: mark },
+          { text: `${p.id} (${p.state}) ${extra}`, role: 'plain' },
+        ),
+      )
     }
   }
-  if (step.assetCount) lines.push(`${c.cyan('媒体')}: ${step.assetCount} 项，其中 ${step.verifiedCount ?? 0} 项已验证`)
-  if (!step.ok && step.error) lines.push(`${c.red('失败原因')}: ${step.error}`)
+  if (step.assetCount)
+    lines.push(
+      line(
+        { text: '媒体', role: 'accent' },
+        { text: `: ${step.assetCount} 项，其中 ${step.verifiedCount ?? 0} 项已验证`, role: 'dim' },
+      ),
+    )
+  if (!step.ok && step.error)
+    lines.push(line({ text: '失败原因', role: 'err' }, { text: `: ${step.error}`, role: 'err' }))
   return lines
+}
+
+/** Step detail as plain lines (for tests). */
+export function toStepDetail(step: AgentStep, palette?: Palette): string[] {
+  return stepDetailSegments(step).map((segs) => (palette ? colorizeSegments(segs, palette) : segmentsToText(segs)))
 }
 
 /** Collapse state for the step list. */
@@ -162,6 +242,44 @@ export function reduceCollapse(state: CollapseState, action: CollapseAction): Co
   }
 }
 
+/** Citation-list collapse state (defaults collapsed). */
+export interface CitationState {
+  readonly expanded: boolean
+}
+
+/** Toggle citation expansion (default collapsed → Enter expands). */
+export function reduceCitations(state: CitationState, action: { type: 'toggle' } | { type: 'reset' }): CitationState {
+  if (action.type === 'reset') return { expanded: false }
+  return { expanded: !state.expanded }
+}
+
+/** Slash commands. */
+export type CommandKind = 'help' | 'clear' | 'quit' | 'status' | 'model' | 'all' | 'unknown' | 'message'
+
+/** A parsed input line. */
+export interface ParsedCommand {
+  readonly kind: CommandKind
+  /** The trimmed payload (question text, or raw command for unknown). */
+  readonly arg: string
+}
+
+const KNOWN_COMMANDS = new Set(['help', 'clear', 'quit', 'status', 'model', 'all'])
+
+/**
+ * Parse an input line into a command action. Rules: a line starting with `/`
+ * and matching a known command is that command; `/` + unknown is `unknown`;
+ * anything else is a `message` (a question to run).
+ */
+export function parseCommand(input: string): ParsedCommand {
+  const trimmed = input.trim()
+  if (trimmed.startsWith('/')) {
+    const name = trimmed.slice(1).split(/\s+/)[0] ?? ''
+    if (KNOWN_COMMANDS.has(name)) return { kind: name as CommandKind, arg: trimmed }
+    return { kind: 'unknown', arg: trimmed }
+  }
+  return { kind: 'message', arg: trimmed }
+}
+
 /** Human-readable one-liner for why the run stopped. */
 export function formatStopReason(reason: AgentStopReason): string {
   switch (reason) {
@@ -178,4 +296,15 @@ export function formatStopReason(reason: AgentStopReason): string {
 export function formatViolations(violations: readonly string[]): string[] {
   if (violations.length === 0) return []
   return ['⚠ 检测到无法核实的引用链接：', ...violations.map((v) => `  - ${v}`)]
+}
+
+/**
+ * Retrieval overview line. N = ok fetch steps, M = ok search steps (failed not
+ * counted), S = wall-clock seconds (rounded). Display-only; no core fields.
+ */
+export function summaryLine(steps: readonly AgentStep[], elapsedMs: number): string {
+  const reads = steps.filter((s) => s.ok && s.type === 'fetch').length
+  const searches = steps.filter((s) => s.ok && s.type === 'search').length
+  const seconds = Math.max(0, Math.round(elapsedMs / 1000))
+  return `检索完成：阅读 ${reads} 篇正文 · 搜索 ${searches} 次 · 用时 ${seconds} 秒`
 }

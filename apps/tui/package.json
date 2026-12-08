@@ -1,6 +1,6 @@
 {
   "name": "@search-agent/tui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Minimal terminal entry for SearchAgent: assembles the Cordis plugin tree, reads one question, runs the agent loop, and prints the answer with citations.",

@@ -244,6 +244,19 @@ export class WebRuntime extends Service {
     return [...this.searchProviders.keys()]
   }
 
+  /**
+   * Read-only readiness of every registered search provider (no network calls).
+   * For the TUI status view; each entry reports the provider's `availability()`.
+   *
+   * @returns One `{ id, availability }` per registered search provider, in registration order.
+   */
+  searchAvailability(): readonly { id: string; availability: ProviderAvailability }[] {
+    return [...this.searchProviders.values()].map((provider) => ({
+      id: provider.id,
+      availability: provider.availability(),
+    }))
+  }
+
   /** Registered fetch provider ids, in registration order. */
   listFetchProviders(): readonly string[] {
     return [...this.fetchProviders.keys()]
