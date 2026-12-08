@@ -18,6 +18,8 @@
 2. 发现规格与现实冲突 → **停下申报**,不得自行变通或"合理化"偏离。
 3. 收到任务书的**第一个动作**:把原文逐字存档到 `docs/taskbooks/<轮次>-v<N>.md`(一字不改),然后才开工。
 4. 任务书是规格,不是创作空间。
+5. **每轮工作完成 → 必须先 commit 并 push 到 GitHub 远端 `main`,再发申报/停下**。这是硬性收尾条件:测试/typecheck/build 全绿 → 更新 AGENTS.md → `git add`+`commit`+`git push origin main`,确认本地与 `origin/main` 一致后,才向用户/审查方申报"完成"。**不得只在本地提交而不推送**,也不得推送后不核对远端。
+6. 提交前**先 `git status` 过目**未追踪/变更文件;fixtures 之外的 jsonl/log/out/一次性脚本不要入库;提交内容与提交信息里**绝不出现密钥**。
 
 ### 每轮申报格式（完成时必填）
 
@@ -33,7 +35,7 @@
 
 > 审查方 2026-12-08 SSH 核实。写入前已对照仓库逐项核对一致。
 
-- **基线**:`main = 4f94afe`;离线测试 **106 个全绿**;node **v24.22.1**;pnpm 在 `~/.local/bin/pnpm`(corepack, 12.26.0)。
+- **基线**（最近一次更新见 §5）:`main = 92464a8`;离线测试 **126 个全绿**;node **v24.22.1**;pnpm 在 `~/.local/bin/pnpm`(corepack, 12.26.0),全局命令 `searchagent` 已 `pnpm add -g .` 注册。
 - **命令**:
   - `pnpm test`（vitest run）
   - `pnpm typecheck`（tsc）
@@ -93,6 +95,15 @@
 ---
 
 ## §6 维护协议（必须遵守）
+
+### 每轮收尾流程（固定顺序，缺一不可）
+
+1. 实现 + 自测:`pnpm typecheck` / `pnpm test` / `pnpm build` 全绿。
+2. 更新本文件 §4 状态与 §5 日志(发生即更新)。
+3. `git status` 过目变更与未追踪文件(排除 .env / 日志 / 产物)。
+4. `git add` 所需文件 → `commit` → **`git push origin main`**。
+5. 核对 `git ls-remote --heads origin` 与本地 `HEAD` 一致,确认 `## main...origin/main` 无领先/落后。
+6. 才发出申报 / 停下等验收。**未推送 = 未完成。**
 
 ### 更新时机（发生即更新,不攒）
 
