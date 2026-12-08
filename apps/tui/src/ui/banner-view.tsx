@@ -9,6 +9,7 @@
 import { BANNER_ART, BANNER_SUBTITLE, BANNER_TIP, readPackageVersion } from '../banner.ts'
 
 const BLUE = '\u001b[34m'
+const WHITE = '\u001b[37m'
 const GRAY = '\u001b[90m'
 const RESET = '\u001b[0m'
 
@@ -20,7 +21,7 @@ export function printBanner(): void {
   const width = Math.max(...BANNER_ART.map((l) => l.length))
   const badge = `v${version}`
   const pad = Math.max(0, width - badge.length)
-  process.stdout.write(`${' '.repeat(pad)}${GRAY}${badge}${RESET}\n`)
+  process.stdout.write(`${' '.repeat(pad)}${WHITE}${badge}${RESET}\n`)
   process.stdout.write(`${GRAY}${BANNER_SUBTITLE}${RESET}\n`)
   process.stdout.write(`${BLUE}Tip${RESET} ${GRAY}${BANNER_TIP}${RESET}\n\n`)
 }
