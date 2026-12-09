@@ -18,6 +18,7 @@ export {
   navigationRowCount,
   citationRowSelected,
   resolveEnterAction,
+  enterEffectiveInput,
   parseCommand,
   summaryLine,
   hostnameOf,

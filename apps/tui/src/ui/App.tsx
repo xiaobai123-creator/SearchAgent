@@ -15,6 +15,7 @@ import type { CollapseState, ColorRole } from '../view-model.ts'
 import {
   ROLE_TO_INK_COLOR,
   citationRowSelected,
+  enterEffectiveInput,
   formatStopReason,
   formatViolations,
   navigationRowCount,
@@ -92,10 +93,11 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
     }
     const enter = key.return || char.includes('\r') || char.includes('\n')
     if (enter) {
-      if (resolveEnterAction(input, collapse.cursor, activeSteps.length, citationCount) === 'toggle-citations') {
+      const effective = enterEffectiveInput(char, input)
+      if (resolveEnterAction(effective, collapse.cursor, activeSteps.length, citationCount) === 'toggle-citations') {
         setCitations((s) => reduceCitations(s, { type: 'toggle' }))
       } else {
-        void submit(input)
+        void submit(effective)
       }
       return
     }

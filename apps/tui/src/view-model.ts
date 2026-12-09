@@ -271,6 +271,16 @@ export function resolveEnterAction(
     : 'submit'
 }
 
+/**
+ * Effective text for an Enter keypress. ink 8 may deliver printable text and a
+ * trailing \r in one callback, so use this chunk's payload when present and
+ * otherwise fall back to the input buffer (bare Enter).
+ */
+export function enterEffectiveInput(char: string, inputState: string): string {
+  const payload = char.replace(/[\r\n]+$/, '')
+  return payload !== '' ? payload : inputState
+}
+
 /** Citation-list collapse state (defaults collapsed). */
 export interface CitationState {
   readonly expanded: boolean

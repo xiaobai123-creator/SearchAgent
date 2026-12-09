@@ -9,6 +9,7 @@ import {
   navigationRowCount,
   citationRowSelected,
   resolveEnterAction,
+  enterEffectiveInput,
   parseCommand,
   summaryLine,
   hostnameOf,
@@ -193,6 +194,25 @@ describe('citation row navigation', () => {
     expect(resolveEnterAction('question', 2, 2, 1)).toBe('submit')
     expect(resolveEnterAction('', 1, 2, 1)).toBe('submit')
     expect(resolveEnterAction('', 2, 2, 0)).toBe('submit')
+  })
+})
+
+describe('enterEffectiveInput', () => {
+  it('uses a chunked printable payload with trailing newline', () => {
+    expect(enterEffectiveInput('/help\r', '')).toBe('/help')
+    expect(enterEffectiveInput('问题\n', '')).toBe('问题')
+  })
+  it('falls back to the input buffer for bare Enter', () => {
+    expect(enterEffectiveInput('\r', '已输入')).toBe('已输入')
+    expect(enterEffectiveInput('\r', '')).toBe('')
+  })
+  it('keeps a whitespace payload as-is', () => {
+    expect(enterEffectiveInput('   \r', 'state')).toBe('   ')
+  })
+  it('submits rather than toggling when pasted text targets the citation row', () => {
+    const eff = enterEffectiveInput('粘贴的问题\r', '')
+    expect(resolveEnterAction(eff, 2, 2, 1)).toBe('submit')
+    expect(resolveEnterAction(enterEffectiveInput('\r', ''), 2, 2, 1)).toBe('toggle-citations')
   })
 })
 
