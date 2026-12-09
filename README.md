@@ -90,4 +90,4 @@ pnpm typecheck   # tsc 严格类型检查
 pnpm build       # tsdown 构建基线
 ```
 
-> 注：`core/session` 仍为占位，M1 的会话历史由 agent-loop 在内存中维护；SSRF 防护、流式输出、TUI 交互均留待 M2。
+> 注：`core/session` 仍为占位，会话历史由 agent-loop 在内存中维护；SSRF 防护与交互式 TUI 已完成，流式输出仍未实现。

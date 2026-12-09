@@ -242,6 +242,35 @@ export function reduceCollapse(state: CollapseState, action: CollapseAction): Co
   }
 }
 
+/**
+ * Number of navigation rows shown after the latest completed turn: all
+ * retrieval steps plus one citation row when the latest turn has citations.
+ */
+export function navigationRowCount(stepCount: number, citationCount: number): number {
+  return stepCount + (citationCount > 0 ? 1 : 0)
+}
+
+/** Whether the cursor is on the latest turn's citation row. */
+export function citationRowSelected(cursor: number, stepCount: number, citationCount: number): boolean {
+  return citationCount > 0 && cursor === stepCount
+}
+
+/**
+ * Resolve a bare Enter keypress: an empty buffer plus a selected citation row
+ * toggles that row; every other case submits the current buffer (whose empty
+ * value remains a no-op in submit()).
+ */
+export function resolveEnterAction(
+  input: string,
+  cursor: number,
+  stepCount: number,
+  citationCount: number,
+): 'toggle-citations' | 'submit' {
+  return input.trim() === '' && citationRowSelected(cursor, stepCount, citationCount)
+    ? 'toggle-citations'
+    : 'submit'
+}
+
 /** Citation-list collapse state (defaults collapsed). */
 export interface CitationState {
   readonly expanded: boolean

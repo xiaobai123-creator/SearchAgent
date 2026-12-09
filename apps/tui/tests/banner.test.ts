@@ -22,6 +22,5 @@ describe('banner', () => {
       version: string
     }
     expect(readPackageVersion()).toBe(rootPkg.version)
-    expect(readPackageVersion()).toBe('0.1.0')
   })
 })

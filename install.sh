@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SearchAgent 一键安装（开发态：pnpm link --global）。
+# SearchAgent 一键安装（开发态：pnpm add -g .）。
 # 前提：node>=24、corepack 可用。安装后任意目录可执行 `searchagent`。
 set -euo pipefail
 

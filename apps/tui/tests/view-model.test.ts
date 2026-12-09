@@ -6,6 +6,9 @@ import {
   toStepDetail,
   reduceCollapse,
   reduceCitations,
+  navigationRowCount,
+  citationRowSelected,
+  resolveEnterAction,
   parseCommand,
   summaryLine,
   hostnameOf,
@@ -159,6 +162,37 @@ describe('reduceCitations', () => {
     expect(s.expanded).toBe(false)
     s = reduceCitations({ expanded: true }, { type: 'reset' })
     expect(s.expanded).toBe(false)
+  })
+})
+
+describe('citation row navigation', () => {
+  it('counts one citation row and selects only that row when citations exist', () => {
+    expect(navigationRowCount(2, 1)).toBe(3)
+    expect(navigationRowCount(2, 0)).toBe(2)
+    expect(citationRowSelected(2, 2, 1)).toBe(true)
+    expect(citationRowSelected(1, 2, 1)).toBe(false)
+    expect(citationRowSelected(2, 2, 0)).toBe(false)
+  })
+
+  it('allows down to reach the citation row and clamps on the last step without citations', () => {
+    const withCitations = reduceCollapse(
+      { cursor: 1, expanded: new Set<number>() } satisfies CollapseState,
+      { type: 'move-down', count: navigationRowCount(2, 1) },
+    )
+    expect(withCitations.cursor).toBe(2)
+    const withoutCitations = reduceCollapse(
+      { cursor: 1, expanded: new Set<number>() } satisfies CollapseState,
+      { type: 'move-down', count: navigationRowCount(2, 0) },
+    )
+    expect(withoutCitations.cursor).toBe(1)
+  })
+
+  it('toggles only for empty input on the citation row and otherwise submits', () => {
+    expect(resolveEnterAction('', 2, 2, 1)).toBe('toggle-citations')
+    expect(resolveEnterAction('  ', 2, 2, 1)).toBe('toggle-citations')
+    expect(resolveEnterAction('question', 2, 2, 1)).toBe('submit')
+    expect(resolveEnterAction('', 1, 2, 1)).toBe('submit')
+    expect(resolveEnterAction('', 2, 2, 0)).toBe('submit')
   })
 })
 

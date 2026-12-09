@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Thin global launcher for SearchAgent (dev-link scope: pnpm link --global).
+ * Thin global launcher for SearchAgent (dev-link scope: pnpm add -g .).
  *
  * Resolves the package root from this file, then runs the TS CLI through the
  * repo-local tsx (resolved from the package-root node_modules, never PATH),

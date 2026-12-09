@@ -14,11 +14,14 @@ import type { StatusInfo } from '../cli.ts'
 import type { CollapseState, ColorRole } from '../view-model.ts'
 import {
   ROLE_TO_INK_COLOR,
+  citationRowSelected,
   formatStopReason,
   formatViolations,
+  navigationRowCount,
   parseCommand,
   reduceCitations,
   reduceCollapse,
+  resolveEnterAction,
   summaryLine,
 } from '../view-model.ts'
 import { StepList } from './StepList.tsx'
@@ -74,6 +77,9 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
 
   const lastTurn = turns[turns.length - 1]
   const activeSteps = running ? liveSteps : lastTurn?.result.steps ?? []
+  const citationCount = !running && lastTurn && lastTurn.result.citations.length > 0 ? 1 : 0
+  const navRows = navigationRowCount(activeSteps.length, citationCount)
+  const citationsSelected = citationRowSelected(collapse.cursor, activeSteps.length, citationCount)
 
   useInput((char, key) => {
     if (running) {
@@ -86,8 +92,11 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
     }
     const enter = key.return || char.includes('\r') || char.includes('\n')
     if (enter) {
-      const text = char.replace(/[\r\n]+$/, '')
-      void submit(text)
+      if (resolveEnterAction(input, collapse.cursor, activeSteps.length, citationCount) === 'toggle-citations') {
+        setCitations((s) => reduceCitations(s, { type: 'toggle' }))
+      } else {
+        void submit(input)
+      }
       return
     }
     if (key.upArrow) {
@@ -95,7 +104,7 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
       return
     }
     if (key.downArrow) {
-      setCollapse((s) => reduceCollapse(s, { type: 'move-down', count: activeSteps.length }))
+      setCollapse((s) => reduceCollapse(s, { type: 'move-down', count: navRows }))
       return
     }
     if (key.rightArrow) {
@@ -153,11 +162,6 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
     }
     const q = parsed.arg
     if (q === '') return
-    if (activeSteps.length > 0 && collapse.cursor === activeSteps.length) {
-      // cursor parked on the citation row → Enter toggles citation expansion.
-      setCitations((s) => reduceCitations(s, { type: 'toggle' }))
-      return
-    }
     setRunning(true)
     setLiveSteps([])
     setCollapse({ cursor: 0, expanded: new Set() })
@@ -195,7 +199,9 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
 
   return (
     <Box flexDirection="column">
-      {turns.map((turn, i) => (
+      {turns.map((turn, i) => {
+        const latestCitations = i === turns.length - 1
+        return (
         <Box key={i} flexDirection="column" marginBottom={1}>
           <Text {...inkProps('accent')}>❯ {turn.question}</Text>
           <Text {...inkProps('dim')}>  [{formatStopReason(turn.result.stopReason)}]</Text>
@@ -207,7 +213,11 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
           <Text {...inkProps('answer')}>{turn.result.answer}</Text>
           {turn.result.citations.length > 0 && (
             <Box flexDirection="column">
-              <Text {...inkProps('dim')}>
+              <Text
+                {...(latestCitations && citationsSelected ? inkProps('accent') : inkProps('dim'))}
+                {...(latestCitations && citationsSelected ? { bold: true } : {})}
+              >
+                {latestCitations && citationsSelected ? '▶ ' : latestCitations ? '  ' : ''}
                 引用 {turn.result.citations.length} 条
                 {citations.expanded ? '' : '（Enter 展开）'}
               </Text>
@@ -223,7 +233,8 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
           )}
           <Text {...inkProps('dim')}>{summaryLine(turn.result.steps, turn.elapsedMs)}</Text>
         </Box>
-      ))}
+        )
+      })}
 
       {activeSteps.length > 0 && (
         <Box flexDirection="column" marginBottom={1}>
