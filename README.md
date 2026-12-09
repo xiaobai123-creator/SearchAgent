@@ -58,12 +58,15 @@ pnpm dev -- "你的问题"
 ### 交互模式 / 单题模式
 
 ```sh
-pnpm dev                 # 进入交互式 TUI（banner + 检索过程可折叠）
+pnpm dev                 # 进入交互式 TUI（答案卡片 + 检索过程可折叠）
 pnpm dev -- "你的问题"    # 单题模式（纯文本输出；评测脚本依赖此格式）
 pnpm dev -- --once "问题" # 同上，显式 --once
 ```
 
-交互界面斜杠命令：`/help` `/status` `/model` `/all` `/clear` `/quit`。
+交互界面：答案以 Markdown 卡片呈现；每回合检索过程默认收起，按 Enter 或 `/all` 展开/收起。
+输入 `/` 弹出命令面板（↑↓ 选择、Tab 补全、Enter 执行）。
+
+斜杠命令：`/all`（展开/收起全部检索过程）`/clear` `/help` `/model` `/quit` `/status`。
 
 ### 全局安装（任意目录运行 `searchagent`）
 

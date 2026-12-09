@@ -19,6 +19,13 @@ export {
   citationRowSelected,
   resolveEnterAction,
   enterEffectiveInput,
+  resolveNavigationRow,
+  resolveRowEnter,
+  turnRowCount,
+  totalNavigationRows,
+  toggleTurnExpanded,
+  toggleAllTurns,
+  THEME,
   parseCommand,
   summaryLine,
   hostnameOf,
@@ -36,7 +43,20 @@ export type {
   CitationState,
   ParsedCommand,
   CommandKind,
+  NavigationRow,
+  NavigationRowKind,
+  TurnMeta,
 } from './view-model.ts'
 export { runCli, runOnce, loadEnvFiles, buildStatus } from './cli.ts'
 export type { StatusInfo } from './cli.ts'
 export { BANNER_ART, BANNER_SUBTITLE, BANNER_TIP, bannerWidth, readPackageVersion } from './banner.ts'
+export { renderMarkdownBlocks, blockPlainText, stringWidth } from './markdown.ts'
+export type { MdBlock, MdSpan, MdSpanRole, MdBlockKind } from './markdown.ts'
+export {
+  PALETTE_COMMANDS,
+  isPaletteOpen,
+  filterCommands,
+  movePaletteSelection,
+  completeFromPalette,
+} from './command-palette.ts'
+export type { PaletteCommand } from './command-palette.ts'

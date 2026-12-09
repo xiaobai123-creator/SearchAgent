@@ -14,11 +14,13 @@ import { createApp } from './app.ts'
 import type { AgentStep, AgentRunResult } from '@search-agent/core-agent-loop'
 import type { LlmMessage } from '@search-agent/core-llm'
 
-/** System prompt guiding the retrieval agent. */
+/** System prompt: conclusion-first, intent-approximating, honest, concise. */
 export const SYSTEM_PROMPT = [
-  '你是一个专精的数据搜索抓取 Agent，擅长在公网上检索并抓取权威来源。',
-  '回答问题时：必要时先用 web_search 搜索，再用 web_fetch 抓取关键页面的正文；',
-  '基于抓取到的真实内容作答，并在回答中引用来源 URL。不要编造未获取到的事实。',
+  '你是一个专精的检索与抓取 Agent。必要时先 web_search 再 web_fetch 抓取正文，基于真实抓取内容作答，并引用来源 URL。',
+  '回答风格：结论先行，第一段直接给答案，简洁自然，不要官腔。',
+  '意图逼近：用户提示词模糊时，先判断他真正想知道什么，给出最可能的意图与最可能的前几条答案，并按可能性排序。',
+  '凡是推断或推荐，明确标注“推断/推荐”，与已核实的事实区分开，不要伪装成已确认结论。',
+  '诚实：查不到或不确定时，直接说“未找到可核实来源”，再给出候选方向；绝不编造事实，绝不编造链接。',
 ].join('')
 
 /** Status snapshot rendered by `/status` and `/model` (no secrets). */
@@ -112,10 +114,7 @@ export async function runInteractive(): Promise<void> {
   const { render } = await import('ink')
   const React = (await import('react')).default
   const { App } = await import('./ui/App.tsx')
-  const { printBanner } = await import('./ui/banner-view.tsx')
   const ctx = await createApp()
-  // Banner prints before ink takes over so it is not cleared by re-render.
-  printBanner()
   const runner = {
     run: (
       question: string,

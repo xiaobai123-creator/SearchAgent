@@ -10,6 +10,11 @@ import {
   citationRowSelected,
   resolveEnterAction,
   enterEffectiveInput,
+  resolveNavigationRow,
+  resolveRowEnter,
+  totalNavigationRows,
+  toggleTurnExpanded,
+  toggleAllTurns,
   parseCommand,
   summaryLine,
   hostnameOf,
@@ -120,8 +125,8 @@ describe('reduceCollapse', () => {
 })
 
 describe('formatters', () => {
-  it('formatStopReason maps three reasons', () => {
-    expect(formatStopReason('answered')).toContain('正常')
+  it('formatStopReason silences answered and maps the other two', () => {
+    expect(formatStopReason('answered')).toBe('')
     expect(formatStopReason('forced')).toContain('强制收敛')
     expect(formatStopReason('maxIterations')).toContain('最大轮次')
   })
@@ -224,7 +229,38 @@ describe('summaryLine', () => {
       { ...fetchStep, ok: false },
       { ...searchStep, ok: true },
     ]
-    expect(summaryLine(steps, 4200)).toBe('检索完成：阅读 2 篇正文 · 搜索 1 次 · 用时 4 秒')
+    expect(summaryLine(steps, 4200)).toBe('检索过程 · 搜索 1 次 · 阅读 2 篇 · 4 s')
+  })
+})
+
+describe('cross-turn navigation', () => {
+  it('counts one row per turn plus citation rows', () => {
+    expect(totalNavigationRows([{ citationCount: 0 }, { citationCount: 2 }])).toBe(3)
+  })
+  it('maps a flat cursor to the right turn and row kind', () => {
+    const turns = [{ citationCount: 0 }, { citationCount: 1 }]
+    expect(resolveNavigationRow(0, turns)).toEqual({ turnIndex: 0, kind: 'process' })
+    expect(resolveNavigationRow(1, turns)).toEqual({ turnIndex: 1, kind: 'process' })
+    expect(resolveNavigationRow(2, turns)).toEqual({ turnIndex: 1, kind: 'citation' })
+    expect(resolveNavigationRow(3, turns)).toBeUndefined()
+  })
+  it('toggles one turn and all turns', () => {
+    let expanded = new Set<number>()
+    expanded = toggleTurnExpanded(expanded, 1)
+    expect([...expanded]).toEqual([1])
+    expanded = toggleTurnExpanded(expanded, 1)
+    expect(expanded.size).toBe(0)
+    expect([...toggleAllTurns(new Set(), 3)].sort()).toEqual([0, 1, 2])
+    expect(toggleAllTurns(new Set([0, 1, 2]), 3).size).toBe(0)
+  })
+})
+
+describe('resolveRowEnter', () => {
+  it('toggles the row only for empty input', () => {
+    expect(resolveRowEnter('', { turnIndex: 0, kind: 'process' })).toBe('toggle-process')
+    expect(resolveRowEnter('', { turnIndex: 0, kind: 'citation' })).toBe('toggle-citations')
+    expect(resolveRowEnter('问题', { turnIndex: 0, kind: 'process' })).toBe('submit')
+    expect(resolveRowEnter('', undefined)).toBe('submit')
   })
 })
 

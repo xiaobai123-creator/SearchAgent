@@ -12,9 +12,14 @@ describe('banner', () => {
   it('widest art line is <= 80 columns', () => {
     expect(bannerWidth()).toBeLessThanOrEqual(80)
   })
-  it('subtitle and tip carry the required copy', () => {
+  it('subtitle and tagline carry the required copy', () => {
     expect(BANNER_SUBTITLE).toContain('检索代理')
-    expect(BANNER_TIP).toContain('/help')
+    expect(BANNER_TIP).toContain('web search')
+  })
+  it('art contains no colour literals', () => {
+    for (const line of BANNER_ART) {
+      expect(line).not.toMatch(/\x1b\[/)
+    }
   })
   it('version is read from the root package.json (not a literal)', () => {
     const here = dirname(fileURLToPath(import.meta.url))

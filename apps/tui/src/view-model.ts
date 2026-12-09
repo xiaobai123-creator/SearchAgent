@@ -23,15 +23,25 @@ export interface Palette {
 /** Semantic color roles (blue-white theme). */
 export type ColorRole = 'accent' | 'ok' | 'err' | 'skip' | 'answer' | 'citation' | 'dim' | 'plain'
 
+/** The single source of truth for every colour literal in the TUI. */
+export const THEME = {
+  brand: '#7FC8FF',
+  brandStrong: '#4A9BFF',
+  text: 'white',
+  muted: 'gray',
+  ok: '#6FE3B0',
+  err: '#FF7A7A',
+} as const
+
 /** Role → ink color name. Components use this; no component hard-codes colors. */
 export const ROLE_TO_INK_COLOR: Record<ColorRole, string | undefined> = {
-  accent: 'blue',
-  ok: 'cyan',
-  err: 'red',
-  skip: 'gray',
-  answer: 'white',
-  citation: 'blue',
-  dim: 'gray',
+  accent: THEME.brand,
+  ok: THEME.ok,
+  err: THEME.err,
+  skip: THEME.muted,
+  answer: THEME.text,
+  citation: THEME.brand,
+  dim: THEME.muted,
   plain: undefined,
 }
 
@@ -323,7 +333,7 @@ export function parseCommand(input: string): ParsedCommand {
 export function formatStopReason(reason: AgentStopReason): string {
   switch (reason) {
     case 'answered':
-      return '正常作答'
+      return ''
     case 'forced':
       return '达到检索预算/策略上限，强制收敛'
     case 'maxIterations':
@@ -345,5 +355,66 @@ export function summaryLine(steps: readonly AgentStep[], elapsedMs: number): str
   const reads = steps.filter((s) => s.ok && s.type === 'fetch').length
   const searches = steps.filter((s) => s.ok && s.type === 'search').length
   const seconds = Math.max(0, Math.round(elapsedMs / 1000))
-  return `检索完成：阅读 ${reads} 篇正文 · 搜索 ${searches} 次 · 用时 ${seconds} 秒`
+  return `检索过程 · 搜索 ${searches} 次 · 阅读 ${reads} 篇 · ${seconds} s`
+}
+
+/** One navigation row per turn: its process summary, plus a citation row if present. */
+export interface TurnMeta {
+  readonly citationCount: number
+}
+
+/** Rows contributed by one turn (process summary always, citation row optional). */
+export function turnRowCount(citationCount: number): number {
+  return 1 + (citationCount > 0 ? 1 : 0)
+}
+
+/** Total navigable rows across all turns. */
+export function totalNavigationRows(turns: readonly TurnMeta[]): number {
+  return turns.reduce((sum, turn) => sum + turnRowCount(turn.citationCount), 0)
+}
+
+export type NavigationRowKind = 'process' | 'citation'
+
+export interface NavigationRow {
+  readonly turnIndex: number
+  readonly kind: NavigationRowKind
+}
+
+/** Map a flat cursor index to the turn and row kind it points at. */
+export function resolveNavigationRow(cursor: number, turns: readonly TurnMeta[]): NavigationRow | undefined {
+  let offset = 0
+  for (let i = 0; i < turns.length; i += 1) {
+    const count = turnRowCount(turns[i]!.citationCount)
+    if (cursor < offset + count) {
+      const kind: NavigationRowKind = cursor - offset === 0 ? 'process' : 'citation'
+      return { turnIndex: i, kind }
+    }
+    offset += count
+  }
+  return undefined
+}
+
+/** Expanded-set helpers for per-turn process disclosure. */
+export function toggleTurnExpanded(expanded: ReadonlySet<number>, turnIndex: number): Set<number> {
+  const next = new Set(expanded)
+  if (next.has(turnIndex)) next.delete(turnIndex)
+  else next.add(turnIndex)
+  return next
+}
+
+/** `/all`: expand every turn, or collapse every turn when all are already open. */
+export function toggleAllTurns(expanded: ReadonlySet<number>, turnCount: number): Set<number> {
+  if (turnCount > 0 && expanded.size >= turnCount) return new Set()
+  const next = new Set<number>()
+  for (let i = 0; i < turnCount; i += 1) next.add(i)
+  return next
+}
+
+/** Enter target for the row under the cursor when the input buffer is empty. */
+export function resolveRowEnter(
+  effectiveInput: string,
+  row: NavigationRow | undefined,
+): 'toggle-process' | 'toggle-citations' | 'submit' {
+  if (effectiveInput.trim() !== '' || !row) return 'submit'
+  return row.kind === 'process' ? 'toggle-process' : 'toggle-citations'
 }

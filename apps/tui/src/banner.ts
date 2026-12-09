@@ -12,21 +12,20 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 
-/** 5-row compact block glyphs for "SearchAgent" (6 cols each, space-separated). */
+/** 5-row compact block glyphs for "searchagent" (6 cols each, space-separated). */
 const GLYPHS: Record<string, readonly [string, string, string, string, string]> = {
-  S: ['██████', '██    ', '█████ ', '    ██', '██████'],
-  e: ['█████ ', '██    ', '█████ ', '██    ', '██████'],
+  s: ['██████', '██    ', '█████ ', '    ██', '██████'],
+  e: ['██████', '██    ', '█████ ', '██    ', '██████'],
   a: [' ████ ', '██  ██', '██████', '██  ██', '██  ██'],
   r: ['████  ', '██ ██ ', '████  ', '██ ██ ', '██  ██'],
   c: [' █████', '██    ', '██    ', '██    ', ' █████'],
   h: ['██  ██', '██  ██', '██████', '██  ██', '██  ██'],
-  A: [' ███  ', '██ ██ ', '██████', '██  ██', '██  ██'],
   g: [' █████', '██    ', '██ ███', '██  ██', ' █████'],
   n: ['███ ██', '██████', '██ ███', '██  ██', '██  ██'],
   t: ['██████', '  ██  ', '  ██  ', '  ██  ', '  █████'],
 }
 
-const WORD = 'SearchAgent'
+const WORD = 'searchagent'
 
 /** Build the 5-row ASCII art for {@link WORD}. */
 function buildArt(): string[] {
@@ -44,8 +43,8 @@ export const BANNER_ART: readonly string[] = buildArt()
 /** Subtitle line under the art. */
 export const BANNER_SUBTITLE = '检索代理 · web search/fetch/media'
 
-/** Tip line. */
-export const BANNER_TIP = '输入问题开始检索 · /help 查看命令'
+/** Tagline under the wordmark. */
+export const BANNER_TIP = '检索代理 · web search/fetch/media'
 
 /** Widest art line width (columns). */
 export function bannerWidth(): number {
