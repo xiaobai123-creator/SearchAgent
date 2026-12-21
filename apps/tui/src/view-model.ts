@@ -20,17 +20,24 @@ export interface Palette {
   readonly yellow?: (s: string) => string
 }
 
-/** Semantic color roles (blue-white theme). */
+/** Semantic color roles (pastel blue / white / yellow / purple theme). */
 export type ColorRole = 'accent' | 'ok' | 'err' | 'skip' | 'answer' | 'citation' | 'dim' | 'plain'
 
-/** The single source of truth for every colour literal in the TUI. */
+/**
+ * The single source of truth for every colour literal in the TUI.
+ *
+ * A soft pastel palette — light blue, white, light yellow, light purple — tuned
+ * for a dark terminal. Blue carries the interactive skeleton and the tool/answer
+ * accents, white is the body, light purple marks positive/verified state, light
+ * yellow flags warnings/failures, and grey is reserved for dim metadata.
+ */
 export const THEME = {
-  brand: '#7FC8FF',
-  brandStrong: '#4A9BFF',
+  brand: '#9AD0FF',
+  brandStrong: '#6BB8F7',
   text: 'white',
-  muted: 'gray',
-  ok: '#6FE3B0',
-  err: '#FF7A7A',
+  muted: '#8C99A6',
+  ok: '#CBB2F2',
+  err: '#F1DE8A',
 } as const
 
 /** Role → ink color name. Components use this; no component hard-codes colors. */

@@ -45,13 +45,14 @@
 
 ## §3 项目关键事实
 
-> 覆盖式更新，只写当前值：`main = ebfa578`，基线 158 测试全绿；Node **v24.22.1**，pnpm 全局命令按 `pnpm add -g .` 注册。
+> 覆盖式更新，只写当前值：`main = 7884312`，基线 158 测试全绿；Node **v24.22.1**，pnpm 全局命令按 `pnpm add -g .` 注册。
 
 - **命令**：`pnpm test`（vitest run）、`pnpm typecheck`（tsc）、`pnpm build`（tsdown）；评测 `bash eval/run_eval.sh`（题库已入库，运行产物已 gitignore）。
 - **冻结**：`--once` 与单题纯文本输出**一个字节不能变**（评测依赖 `pnpm dev -- "$q"`）。
 - **预算禁改**：`BUDGET` 的 `searchCap: 6`、`fetchCap: 6`、`totalMs: 90_000`、`softFromCall: 2`、`effectiveBodyChars: 80`、`noNewEvidenceLimit: 2`；loop 的 `DEFAULT_MAX_ITERATIONS = 12`。
 - **运行态**：tsx 直跑 TS 源码（各包 `exports` 指向 `./src/index.ts`）。
 - **密钥**：`.env` 保存 DeepSeek/Tavily 密钥。**仓库公开，任何文档/代码/日志/提交绝不出现 key 值。**
+- **配色**：TUI `THEME` 由 2026-12-21 用户指令覆盖为浅蓝/白/浅黄/浅紫（见 `docs/taskbooks/2026-12-21-theme-recolor.md`），取代 v2.4 §1 旧色值；仅改颜色，布局/文案/键位/`--once` 均未动。
 
 ---
 
@@ -68,8 +69,8 @@
 
 | 项 | 值 |
 |---|---|
-| 当前轮次 | M3 v2.4 交互体验重构 |
-| 任务书 | `docs/taskbooks/2026-12-09-v2.4-experience.md` |
+| 当前轮次 | M3 v2.5 配色微调（浅蓝/白/浅黄/浅紫） |
+| 任务书 | `docs/taskbooks/2026-12-21-theme-recolor.md` |
 | 状态机 | 已接收 → 实现中 → 已申报 → 验收通过（当前：**已申报**） |
 
 新会话**只读本行指向的当前任务书**，不通读 `docs/taskbooks/`；其他存档仅供追溯且永久保留。
@@ -82,11 +83,11 @@
 
 | 日期 | 轮次 | 任务书 | 测试数 | 偏差数 | 验收 |
 |---|---|---|---|---|---|
+| 2026-12-21 | M3 v2.5 配色微调 | 2026-12-21 | 158 | 1 | 待验收 |
 | 2026-12-10 | M3 v2.4 交互重构 | v2.4 | 158 | 1 | 待验收 |
 | 2026-12-09 | M3 v2.3 微整改 | v2.3 | 133 | 0 | 已验收 |
 | 2026-12-09 | M3 v2.2 整改 | v2.2 | 129 | 5 | 已验收 |
 | 2026-12-09 | M3 打磨 | v2 + v2.1 | 126 | 5 | 已验收 |
-| 2026-12-08 | 活文档初始化 | v1 | 106 | 0 | 已确认 |
 
 ---
 
