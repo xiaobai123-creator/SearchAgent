@@ -1,17 +1,21 @@
 /**
- * Interactive TUI root. Three-part turns (question → answer card → process
- * summary → optional citation row), a slash-command palette, and cross-turn
- * keyboard navigation. Every colour comes from THEME via ROLE_TO_INK_COLOR.
+ * Interactive TUI root. Four-part turns (question → collapsible process block
+ * → answer card → optional citation row), a slash-command palette, cross-turn
+ * keyboard navigation, and mouse-click collapsing of completed process blocks.
+ * Every colour comes from THEME via ROLE_TO_INK_COLOR.
  *
  * @module @search-agent/tui/ui/App
  */
 
-import React, { useRef, useState } from 'react'
-import { Box, Static, Text, useApp, useInput } from 'ink'
+import React, { useEffect, useRef, useState } from 'react'
+import { Box, Static, Text, measureElement, useApp, useInput } from 'ink'
+import type { DOMElement } from 'ink'
 import type { AgentStep, AgentRunResult } from '@search-agent/core-agent-loop'
 import type { LlmMessage } from '@search-agent/core-llm'
 import type { StatusInfo } from '../cli.ts'
 import type { ColorRole } from '../view-model.ts'
+import type { CursorReport, MouseClick, ToggleRow } from '../mouse.ts'
+import { frameTopRow, hitTestToggleLine, stripMouseSequences } from '../mouse.ts'
 import {
   ROLE_TO_INK_COLOR,
   THEME,
@@ -32,6 +36,7 @@ import { AnswerCard } from './AnswerCard.tsx'
 import { Banner } from './banner-view.tsx'
 import { CommandPalette } from './CommandPalette.tsx'
 import { StepList } from './StepList.tsx'
+import { useMouseClick } from './use-mouse-click.ts'
 
 /** Only what the app needs from the runtime (injected for testability). */
 export interface Runner {
@@ -76,6 +81,11 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
   const [notice, setNotice] = useState<string[]>([])
   const [paletteIndex, setPaletteIndex] = useState(0)
   const historyRef = useRef<LlmMessage[]>([])
+  const rootRef = useRef<DOMElement | null>(null)
+  const headerNodes = useRef(new Map<number, DOMElement>())
+  const toggleRowsRef = useRef<readonly ToggleRow[]>([])
+  const frameHeightRef = useRef(0)
+  const pendingClickRef = useRef<MouseClick | null>(null)
 
   const paletteOpen = !running && isPaletteOpen(input)
   const paletteCommands = paletteOpen ? filterCommands(input) : []
@@ -84,7 +94,9 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
   const currentRow = resolveNavigationRow(cursor, turnMetas)
   const status = getStatus?.()
 
-  useInput((char, key) => {
+  useInput((rawChar, key) => {
+    const char = stripMouseSequences(rawChar)
+    if (char === '' && rawChar !== '') return
     if (running) {
       if (key.ctrl && char === 'c') exit()
       return
@@ -171,6 +183,47 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
     }
   })
 
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    frameHeightRef.current = measureElement(root).height
+    const rows: ToggleRow[] = []
+    for (const [turnIndex, node] of headerNodes.current) {
+      const metrics = measureElement(node)
+      rows.push({ turnIndex, y: metrics.y, height: Math.max(1, metrics.height) })
+    }
+    toggleRowsRef.current = rows
+  })
+
+  const { queryCursor } = useMouseClick({
+    enabled: true,
+    onClick: handleMouseClick,
+    onCursorReport: handleCursorReport,
+  })
+
+  function setHeaderNode(turnIndex: number, node: DOMElement | null): void {
+    if (node) headerNodes.current.set(turnIndex, node)
+    else headerNodes.current.delete(turnIndex)
+  }
+
+  function handleMouseClick(click: MouseClick): void {
+    if (running) return
+    pendingClickRef.current = click
+    queryCursor()
+  }
+
+  function handleCursorReport(report: CursorReport): void {
+    const click = pendingClickRef.current
+    pendingClickRef.current = null
+    if (!click || running) return
+    const viewportRows = (process.stdout as NodeJS.WriteStream).rows || 24
+    const top = frameTopRow(report.row - 1, frameHeightRef.current, viewportRows)
+    const frameLine = click.y - 1 - top
+    const turnIndex = hitTestToggleLine(frameLine, toggleRowsRef.current)
+    if (turnIndex === undefined) return
+    setExpandedTurns((s) => toggleTurnExpanded(s, turnIndex))
+  }
+
   function toggleCitation(turnIndex: number): void {
     setExpandedCitations((s) => {
       const next = new Set(s)
@@ -232,9 +285,17 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
     if (q === '') return
     setRunning(true)
     setLiveSteps([])
-    setExpandedTurns(new Set())
     setExpandedCitations(new Set())
     setCursor(0)
+    const turnIndex = turns.length
+    const expandNewTurn = (): void => {
+      setExpandedTurns((s) => {
+        if (s.has(turnIndex)) return s
+        const next = new Set(s)
+        next.add(turnIndex)
+        return next
+      })
+    }
     const startedAt = Date.now()
     try {
       const result = await runner.run(q, {
@@ -244,6 +305,7 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
       })
       historyRef.current = [...result.messages]
       setTurns((prev) => [...prev, { question: q, result, elapsedMs: Date.now() - startedAt }])
+      expandNewTurn()
     } catch (error) {
       const elapsedMs = Date.now() - startedAt
       setTurns((prev) => [
@@ -261,13 +323,14 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
           },
         },
       ])
+      expandNewTurn()
     } finally {
       setRunning(false)
     }
   }
 
   return (
-    <Box flexDirection="column">
+    <Box ref={rootRef} flexDirection="column">
       <Static items={['banner']}>
         {() => <Banner key="banner" />}
       </Static>
@@ -282,15 +345,7 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
         return (
           <Box key={i} flexDirection="column" marginBottom={1}>
             <Text {...inkProps('accent')}>❯ {turn.question}</Text>
-            <Box marginTop={1}>
-              <AnswerCard answer={turn.result.answer} />
-            </Box>
-            {formatViolations(getViolations(turn.result)).map((line, j) => (
-              <Text key={`v${j}`} {...inkProps('err')}>
-                {line}
-              </Text>
-            ))}
-            <Box marginTop={1}>
+            <Box ref={(node) => setHeaderNode(i, node)} marginTop={1}>
               <Text color={THEME.brand}>{expanded ? '− ' : '+ '}</Text>
               <Text
                 color={processSelected ? THEME.brandStrong : THEME.muted}
@@ -310,6 +365,14 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
                 />
               </Box>
             )}
+            <Box marginTop={1}>
+              <AnswerCard answer={turn.result.answer} />
+            </Box>
+            {formatViolations(getViolations(turn.result)).map((line, j) => (
+              <Text key={`v${j}`} {...inkProps('err')}>
+                {line}
+              </Text>
+            ))}
             {turn.result.citations.length > 0 && (
               <Box flexDirection="column" marginTop={1}>
                 <Text color={citationSelected ? THEME.brandStrong : THEME.muted} bold={citationSelected}>

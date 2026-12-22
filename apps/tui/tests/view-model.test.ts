@@ -319,6 +319,9 @@ describe('cross-turn navigation', () => {
     expect([...toggleAllTurns(new Set(), 3)].sort()).toEqual([0, 1, 2])
     expect(toggleAllTurns(new Set([0, 1, 2]), 3).size).toBe(0)
   })
+  it('expands all when only some turns are collapsed', () => {
+    expect([...toggleAllTurns(new Set([1]), 3)].sort()).toEqual([0, 1, 2])
+  })
 })
 
 describe('resolveRowEnter', () => {

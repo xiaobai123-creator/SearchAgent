@@ -55,6 +55,18 @@ export type {
   TurnMeta,
   ProcessItem,
 } from './view-model.ts'
+export {
+  CURSOR_POSITION_QUERY,
+  MOUSE_DISABLE,
+  MOUSE_ENABLE,
+  frameTopRow,
+  hitTestToggleLine,
+  parseCursorReport,
+  parseSgrMouse,
+  splitMouseChunk,
+  stripMouseSequences,
+} from './mouse.ts'
+export type { CursorReport, MouseClick, ToggleRow } from './mouse.ts'
 export { runCli, runOnce, loadEnvFiles, buildStatus } from './cli.ts'
 export type { StatusInfo } from './cli.ts'
 export { BANNER_ART, BANNER_SUBTITLE, BANNER_TIP, bannerWidth, readPackageVersion } from './banner.ts'
