@@ -8,9 +8,16 @@ export { createApp, DEFAULT_PROFILE } from './app.ts'
 export type { AppProfile } from './app.ts'
 export {
   toStepSummary,
+  toStepResult,
   toStepDetail,
   stepSummarySegments,
+  stepCallSegments,
+  stepResultSegments,
   stepDetailSegments,
+  toolLabel,
+  stepArgsJson,
+  buildProcessTrace,
+  processTextLines,
   segmentsToText,
   colorizeSegments,
   reduceCollapse,
@@ -46,6 +53,7 @@ export type {
   NavigationRow,
   NavigationRowKind,
   TurnMeta,
+  ProcessItem,
 } from './view-model.ts'
 export { runCli, runOnce, loadEnvFiles, buildStatus } from './cli.ts'
 export type { StatusInfo } from './cli.ts'

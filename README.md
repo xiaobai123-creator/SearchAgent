@@ -63,7 +63,7 @@ pnpm dev -- "你的问题"    # 单题模式（纯文本输出；评测脚本依
 pnpm dev -- --once "问题" # 同上，显式 --once
 ```
 
-交互界面：答案以 Markdown 卡片呈现；每回合检索过程默认收起，按 Enter 或 `/all` 展开/收起。
+交互界面：答案以 Markdown 卡片呈现；每回合检索过程默认收起，按 Enter 或 `/all` 展开/收起。展开后过程以日志流呈现：`● web-search {"query":"..."}` / `● web-fetch {"url":"..."}` 调用行、缩进结果行（`  ● web-search · 耗时 ms`，成功/失败圆点分色），并穿插模型的过程说明。
 输入 `/` 弹出命令面板（↑↓ 选择、Tab 补全、Enter 执行）。
 
 斜杠命令：`/all`（展开/收起全部检索过程）`/clear` `/help` `/model` `/quit` `/status`。

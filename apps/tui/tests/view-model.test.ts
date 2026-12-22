@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStep } from '@search-agent/core-agent-loop'
+import type { LlmMessage } from '@search-agent/core-llm'
 import type { CollapseState } from '@search-agent/tui'
 import {
   toStepSummary,
+  toStepResult,
   toStepDetail,
+  buildProcessTrace,
+  processTextLines,
+  segmentsToText,
   reduceCollapse,
   reduceCitations,
   navigationRowCount,
@@ -63,25 +68,86 @@ const gatedStep: AgentStep = {
 }
 
 describe('toStepSummary', () => {
-  it('renders search providers marks and count', () => {
-    const line = toStepSummary(searchStep)
-    expect(line).toContain('搜索 "APEC 帽子菜"')
-    expect(line).toContain('tavily✓')
-    expect(line).toContain('deepseek-search✓')
-    expect(line).toContain('bing-rss✗')
-    expect(line).toContain('12 条')
+  it('renders a search call line with the English tool name and JSON args', () => {
+    expect(toStepSummary(searchStep)).toBe('● web-search {"query":"APEC 帽子菜"}')
   })
-  it('renders fetch title/chars/media', () => {
-    const line = toStepSummary(fetchStep)
-    expect(line).toContain('读取《页面标题》')
-    expect(line).toContain('8.2k 字')
-    expect(line).toContain('4 项媒体')
-    expect(line).toContain('✓已验证') // unified suffix, no "(N 已验证)"
+  it('renders a fetch call line with the English tool name and URL args', () => {
+    expect(toStepSummary(fetchStep)).toBe('● web-fetch {"url":"https://x/a"}')
   })
-  it('renders gate-rejected step as ok:false with reason', () => {
-    const line = toStepSummary(gatedStep)
-    expect(line).toContain('✗')
-    expect(line).toContain('重复查询，已拒绝')
+  it('renders gate-rejected step call and result with reason', () => {
+    expect(toStepSummary(gatedStep)).toBe('● web-search {"query":"same"}')
+    const result = toStepResult(gatedStep)
+    expect(result).toBe('  ● web-search · 0 ms · 重复查询，已拒绝')
+  })
+})
+
+describe('toStepResult', () => {
+  it('renders an indented result line with duration for ok steps', () => {
+    expect(toStepResult(searchStep)).toBe('  ● web-search · 820 ms')
+    expect(toStepResult(fetchStep)).toBe('  ● web-fetch · 300 ms')
+  })
+})
+
+describe('buildProcessTrace', () => {
+  it('interleaves assistant notes with tool steps and skips the final answer', () => {
+    const messages: LlmMessage[] = [
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: '湛江天气' },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [
+          { id: 'c1', name: 'web_search', arguments: { query: '湛江天气 今天' } },
+          { id: 'c2', name: 'web_search', arguments: { query: 'Zhanjiang weather forecast' } },
+        ],
+      },
+      { role: 'tool', toolCallId: 'c1', content: '...' },
+      { role: 'tool', toolCallId: 'c2', content: '...' },
+      {
+        role: 'assistant',
+        content: '搜索结果里的数据来自不同时间，彼此冲突，我改为直接查实时气象接口。',
+        toolCalls: [{ id: 'c3', name: 'web_fetch', arguments: { url: 'https://x/a' } }],
+      },
+      { role: 'tool', toolCallId: 'c3', content: '...' },
+      { role: 'assistant', content: '最终回答' },
+    ]
+    const secondSearch: AgentStep = { ...searchStep, index: 2, query: 'Zhanjiang weather forecast' }
+    const trace = buildProcessTrace(messages, [searchStep, secondSearch, fetchStep], '湛江天气')
+    expect(trace.map((item) => item.kind)).toEqual(['step', 'step', 'text', 'step'])
+    const textItem = trace[2]!
+    expect(textItem.kind === 'text' ? textItem.text : '').toContain('我改为直接查实时气象接口')
+    const lines = processTextLines('第一行\n第二行').map((segs) => segmentsToText(segs))
+    expect(lines).toEqual(['● 第一行', '  第二行'])
+  })
+
+  it('ignores earlier turns in the conversation history', () => {
+    const messages: LlmMessage[] = [
+      { role: 'user', content: '旧问题' },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ id: 'old', name: 'web_search', arguments: { query: 'old' } }],
+      },
+      { role: 'tool', toolCallId: 'old', content: '...' },
+      { role: 'assistant', content: '旧回答' },
+      { role: 'user', content: '新问题' },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ id: 'new', name: 'web_search', arguments: { query: 'new' } }],
+      },
+      { role: 'tool', toolCallId: 'new', content: '...' },
+      { role: 'assistant', content: '新回答' },
+    ]
+    const trace = buildProcessTrace(messages, [gatedStep], '新问题')
+    expect(trace).toEqual([{ kind: 'step', step: gatedStep }])
+  })
+
+  it('falls back to the steps alone when history is missing', () => {
+    expect(buildProcessTrace(undefined, [searchStep, fetchStep])).toEqual([
+      { kind: 'step', step: searchStep },
+      { kind: 'step', step: fetchStep },
+    ])
   })
 })
 
@@ -270,12 +336,11 @@ describe('hostnameOf', () => {
   })
 })
 
-describe('fetch title fallback in summary', () => {
-  it('shows hostname when title missing (no bare URL)', () => {
+describe('fetch step trace lines', () => {
+  it('shows the URL as JSON args on the call line and duration on the result line', () => {
     const { title: _omit, ...rest } = fetchStep
     const noTitle: AgentStep = { ...rest, url: 'https://www.python.org/downloads/' }
-    const line = toStepSummary(noTitle)
-    expect(line).toContain('www.python.org')
-    expect(line).not.toContain('https://www.python.org')
+    expect(toStepSummary(noTitle)).toBe('● web-fetch {"url":"https://www.python.org/downloads/"}')
+    expect(toStepResult(noTitle)).toBe('  ● web-fetch · 300 ms')
   })
 })

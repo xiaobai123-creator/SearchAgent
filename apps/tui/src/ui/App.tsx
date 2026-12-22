@@ -15,6 +15,7 @@ import type { ColorRole } from '../view-model.ts'
 import {
   ROLE_TO_INK_COLOR,
   THEME,
+  buildProcessTrace,
   enterEffectiveInput,
   formatStopReason,
   formatViolations,
@@ -303,8 +304,9 @@ export function App({ runner, system, getStatus }: AppProps): React.ReactElement
               <Box flexDirection="column" paddingLeft={2}>
                 <StepList
                   steps={turn.result.steps}
-                  state={{ cursor: 0, expanded: new Set(turn.result.steps.map((_, s) => s)) }}
+                  state={{ cursor: 0, expanded: new Set() }}
                   running={false}
+                  items={buildProcessTrace(turn.result.messages, turn.result.steps, turn.question)}
                 />
               </Box>
             )}

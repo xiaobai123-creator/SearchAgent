@@ -7,7 +7,8 @@
  * @module @search-agent/tui/view-model
  */
 
-import type { AgentStep, AgentStopReason, StepProviderStatus } from '@search-agent/core-agent-loop'
+import type { AgentStep, AgentStopReason } from '@search-agent/core-agent-loop'
+import type { LlmMessage } from '@search-agent/core-llm'
 
 /** Color keys available in the palette (ink-native names). */
 export interface Palette {
@@ -104,51 +105,128 @@ export function hostnameOf(url: string): string {
   }
 }
 
-/** The four-state marker for a provider, as a colored segment. */
-function providerSegment(p: StepProviderStatus): Segment {
-  const mark: ColorRole = p.state === 'success' ? 'ok' : p.state === 'error' ? 'err' : 'skip'
-  const glyph = p.state === 'success' ? '✓' : p.state === 'error' ? '✗' : p.state === 'empty' ? '○' : '–'
-  return { text: `${p.id}${glyph}`, role: mark }
+/** English tool label shown in the process trace (e.g. `web_search` → `web-search`). */
+export function toolLabel(step: AgentStep): string {
+  if (step.type === 'search') return 'web-search'
+  if (step.type === 'fetch') return 'web-fetch'
+  return step.toolName.replace(/_/g, '-')
 }
 
-/** Step summary as role-tagged segments (single line). */
-export function stepSummarySegments(step: AgentStep): Segment[] {
-  const segs: Segment[] = [{ text: `[${step.index}]`, role: 'dim' }, { text: ' ', role: 'plain' }]
-  if (!step.ok) {
-    const reason = step.error ?? '失败'
-    const label = step.type === 'fetch' ? '读取' : step.type === 'search' ? '搜索' : step.toolName
-    segs.push({ text: '✗', role: 'err' }, { text: ` ${label} · `, role: 'plain' }, { text: reason, role: 'err' })
-    return segs
-  }
-  if (step.type === 'search') {
-    segs.push({ text: '搜索 ', role: 'accent' }, { text: `"${step.query ?? ''}"`, role: 'plain' })
-    if (step.providers && step.providers.length > 0) {
-      segs.push({ text: ' · ', role: 'dim' })
-      step.providers.forEach((p, i) => {
-        if (i > 0) segs.push({ text: ' ', role: 'plain' })
-        segs.push(providerSegment(p))
-      })
-    }
-    if (step.sourceCount !== undefined) segs.push({ text: ` · ${step.sourceCount} 条`, role: 'dim' })
-    return segs
-  }
-  if (step.type === 'fetch') {
-    const label = step.title ? `《${step.title}》` : hostnameOf(step.url ?? '')
-    segs.push({ text: '读取', role: 'accent' }, { text: label, role: 'accent' })
-    if (step.bodyChars !== undefined) segs.push({ text: ` · ${formatCount(step.bodyChars)} 字`, role: 'dim' })
-    if (step.assetCount) {
-      segs.push({ text: ` · ${step.assetCount} 项媒体`, role: 'dim' })
-      if (step.verifiedCount) segs.push({ text: '✓已验证', role: 'ok' })
-    }
-    return segs
-  }
-  segs.push({ text: step.toolName, role: 'accent' })
+/** Compact JSON arguments shown after the tool name on a call line. */
+export function stepArgsJson(step: AgentStep): string {
+  if (step.type === 'search') return JSON.stringify({ query: step.query ?? '' })
+  if (step.type === 'fetch') return JSON.stringify({ url: step.url ?? '' })
+  return ''
+}
+
+/** Tool-call line: `● web-search {"query":"..."}` as role-tagged segments. */
+export function stepCallSegments(step: AgentStep): Segment[] {
+  const segs: Segment[] = [
+    { text: '●', role: 'accent' },
+    { text: ' ', role: 'plain' },
+    { text: toolLabel(step), role: 'accent' },
+  ]
+  const args = stepArgsJson(step)
+  if (args !== '') segs.push({ text: ` ${args}`, role: 'plain' })
   return segs
+}
+
+/** Indented tool-result line: `  ● web-search · 820 ms` (ok/err dot by outcome). */
+export function stepResultSegments(step: AgentStep): Segment[] {
+  const segs: Segment[] = [
+    { text: '  ', role: 'plain' },
+    { text: '●', role: step.ok ? 'ok' : 'err' },
+    { text: ' ', role: 'plain' },
+    { text: toolLabel(step), role: 'accent' },
+    { text: ` · ${step.elapsedMs} ms`, role: 'dim' },
+  ]
+  if (!step.ok && step.error) segs.push({ text: ` · ${step.error}`, role: 'err' })
+  return segs
+}
+
+/** Step summary (call line) as role-tagged segments. */
+export function stepSummarySegments(step: AgentStep): Segment[] {
+  return stepCallSegments(step)
 }
 
 /** Step summary plain text (for tests / non-color contexts). */
 export function toStepSummary(step: AgentStep, palette?: Palette): string {
   return palette ? colorizeSegments(stepSummarySegments(step), palette) : segmentsToText(stepSummarySegments(step))
+}
+
+/** Step result line as plain text (for tests / non-color contexts). */
+export function toStepResult(step: AgentStep, palette?: Palette): string {
+  return palette ? colorizeSegments(stepResultSegments(step), palette) : segmentsToText(stepResultSegments(step))
+}
+
+/** One entry of the chronological process trace: assistant note or tool step. */
+export type ProcessItem =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'step'; readonly step: AgentStep }
+
+/**
+ * Build the chronological process trace for one turn from the conversation
+ * history and the recorded steps: assistant notes between tool calls are kept,
+ * each assistant message's tool calls consume the next steps in order, and the
+ * final answer message is skipped (it is rendered by the answer card).
+ */
+export function buildProcessTrace(
+  messages: readonly LlmMessage[] | undefined,
+  steps: readonly AgentStep[],
+  question?: string,
+): ProcessItem[] {
+  const items: ProcessItem[] = []
+  let stepIndex = 0
+  if (messages && messages.length > 0) {
+    let start = 0
+    if (question !== undefined) {
+      for (let i = messages.length - 1; i >= 0; i -= 1) {
+        const message = messages[i]!
+        if (message.role === 'user' && message.content === question) {
+          start = i + 1
+          break
+        }
+      }
+    }
+    for (let i = start; i < messages.length; i += 1) {
+      const message = messages[i]!
+      if (message.role !== 'assistant') continue
+      const calls = message.toolCalls ?? []
+      if (calls.length === 0) continue
+      const text = message.content.trim()
+      if (text !== '') items.push({ kind: 'text', text })
+      for (let c = 0; c < calls.length; c += 1) {
+        const step = steps[stepIndex]
+        if (step) items.push({ kind: 'step', step })
+        stepIndex += 1
+      }
+    }
+  }
+  while (stepIndex < steps.length) {
+    items.push({ kind: 'step', step: steps[stepIndex]! })
+    stepIndex += 1
+  }
+  return items
+}
+
+/** Assistant note lines as role-tagged segments: first line gets `● `, rest indent. */
+export function processTextLines(text: string): Segment[][] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '')
+  return lines.map((line, i) =>
+    i === 0
+      ? [
+          { text: '●', role: 'accent' as const },
+          { text: ' ', role: 'plain' as const },
+          { text: line, role: 'plain' as const },
+        ]
+      : [
+          { text: '  ', role: 'plain' as const },
+          { text: line, role: 'plain' as const },
+        ],
+  )
 }
 
 /** Step detail as lines of role-tagged segments. */
@@ -160,7 +238,7 @@ export function stepDetailSegments(step: AgentStep): Segment[][] {
       { text: '类型', role: 'accent' },
       { text: `: ${step.type}  `, role: 'plain' },
       { text: '工具', role: 'accent' },
-      { text: `: ${step.toolName}  `, role: 'plain' },
+      { text: `: ${toolLabel(step)}  `, role: 'plain' },
       { text: '耗时', role: 'accent' },
       { text: `: ${step.elapsedMs}ms`, role: 'dim' },
     ),
