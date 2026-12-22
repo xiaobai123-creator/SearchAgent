@@ -21,6 +21,13 @@ export interface ToggleRow {
   readonly height: number
 }
 
+/** A mouse-wheel event at 1-based terminal coordinates. */
+export interface MouseWheel {
+  readonly direction: 'up' | 'down'
+  readonly x: number
+  readonly y: number
+}
+
 /** Terminal cursor position from a DSR reply (1-based row/column). */
 export interface CursorReport {
   readonly row: number
@@ -58,6 +65,26 @@ export function parseSgrMouse(chunk: string): MouseClick[] {
     clicks.push({ x, y })
   }
   return clicks
+}
+
+/**
+ * Parse SGR wheel reports (code 64 = up, 65 = down, final `M`) into scroll
+ * events. Releases, clicks and drags are ignored.
+ */
+export function parseSgrWheel(chunk: string): MouseWheel[] {
+  const wheels: MouseWheel[] = []
+  for (const match of chunk.matchAll(SGR_MOUSE_RE)) {
+    const code = Number(match[1])
+    const x = Number(match[2])
+    const y = Number(match[3])
+    const final = match[4]
+    if (final !== 'M') continue
+    if ((code & 64) === 0) continue // not a wheel event
+    if ((code & 32) !== 0) continue // motion/drag
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue
+    wheels.push({ direction: (code & 1) === 0 ? 'up' : 'down', x, y })
+  }
+  return wheels
 }
 
 /** Parse the last cursor-position reply (e.g. `ESC[24;1R`) in a chunk. */

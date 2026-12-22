@@ -33,6 +33,9 @@ export {
   toggleTurnExpanded,
   toggleAllTurns,
   THEME,
+  SCROLL_WHEEL_STEP,
+  clampScrollTop,
+  nextScrollTop,
   parseCommand,
   summaryLine,
   hostnameOf,
@@ -63,10 +66,11 @@ export {
   hitTestToggleLine,
   parseCursorReport,
   parseSgrMouse,
+  parseSgrWheel,
   splitMouseChunk,
   stripMouseSequences,
 } from './mouse.ts'
-export type { CursorReport, MouseClick, ToggleRow } from './mouse.ts'
+export type { CursorReport, MouseClick, MouseWheel, ToggleRow } from './mouse.ts'
 export { runCli, runOnce, loadEnvFiles, buildStatus } from './cli.ts'
 export type { StatusInfo } from './cli.ts'
 export { BANNER_ART, BANNER_SUBTITLE, BANNER_TIP, bannerWidth, readPackageVersion } from './banner.ts'

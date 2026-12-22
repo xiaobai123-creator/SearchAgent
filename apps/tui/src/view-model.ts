@@ -487,6 +487,26 @@ export function toggleTurnExpanded(expanded: ReadonlySet<number>, turnIndex: num
   return next
 }
 
+/** Scroll lines moved per mouse-wheel notch. */
+export const SCROLL_WHEEL_STEP = 3
+
+/** Clamp a requested scroll offset into `[0, max(0, contentHeight - viewportHeight)]`. */
+export function clampScrollTop(requested: number, contentHeight: number, viewportHeight: number): number {
+  const max = Math.max(0, contentHeight - viewportHeight)
+  if (!Number.isFinite(requested)) return 0
+  return Math.max(0, Math.min(max, Math.trunc(requested)))
+}
+
+/** Next clamped scroll offset after a relative delta. */
+export function nextScrollTop(
+  current: number,
+  delta: number,
+  contentHeight: number,
+  viewportHeight: number,
+): number {
+  return clampScrollTop(current + delta, contentHeight, viewportHeight)
+}
+
 /** `/all`: expand every turn, or collapse every turn when all are already open. */
 export function toggleAllTurns(expanded: ReadonlySet<number>, turnCount: number): Set<number> {
   if (turnCount > 0 && expanded.size >= turnCount) return new Set()

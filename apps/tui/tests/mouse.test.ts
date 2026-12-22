@@ -4,6 +4,7 @@ import {
   hitTestToggleLine,
   parseCursorReport,
   parseSgrMouse,
+  parseSgrWheel,
   splitMouseChunk,
   stripMouseSequences,
 } from '@search-agent/tui'
@@ -35,6 +36,31 @@ describe('parseSgrMouse', () => {
       { x: 7, y: 9 },
     ])
     expect(parseSgrMouse('plain input')).toEqual([])
+  })
+})
+
+describe('parseSgrWheel', () => {
+  it('parses wheel up and wheel down presses', () => {
+    expect(parseSgrWheel('\x1b[<64;10;5M')).toEqual([{ direction: 'up', x: 10, y: 5 }])
+    expect(parseSgrWheel('\x1b[<65;10;5M')).toEqual([{ direction: 'down', x: 10, y: 5 }])
+  })
+
+  it('ignores clicks, releases and motion', () => {
+    const chunk = [
+      '\x1b[<0;1;1M', // left click
+      '\x1b[<64;1;1m', // wheel release
+      '\x1b[<96;1;1M', // wheel + motion
+    ].join('')
+    expect(parseSgrWheel(chunk)).toEqual([])
+  })
+
+  it('extracts wheel events from mixed chunks and leaves clicks to parseSgrMouse', () => {
+    const chunk = 'x\x1b[<0;2;3M\x1b[<64;4;5M\x1b[<65;6;7M'
+    expect(parseSgrMouse(chunk)).toEqual([{ x: 2, y: 3 }])
+    expect(parseSgrWheel(chunk)).toEqual([
+      { direction: 'up', x: 4, y: 5 },
+      { direction: 'down', x: 6, y: 7 },
+    ])
   })
 })
 

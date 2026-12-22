@@ -21,6 +21,9 @@ import {
   toggleTurnExpanded,
   toggleAllTurns,
   parseCommand,
+  clampScrollTop,
+  nextScrollTop,
+  SCROLL_WHEEL_STEP,
   summaryLine,
   hostnameOf,
   formatStopReason,
@@ -284,6 +287,24 @@ describe('enterEffectiveInput', () => {
     const eff = enterEffectiveInput('粘贴的问题\r', '')
     expect(resolveEnterAction(eff, 2, 2, 1)).toBe('submit')
     expect(resolveEnterAction(enterEffectiveInput('\r', ''), 2, 2, 1)).toBe('toggle-citations')
+  })
+})
+
+describe('scroll helpers', () => {
+  it('clamps offsets into the scrollable range', () => {
+    expect(clampScrollTop(-5, 100, 20)).toBe(0)
+    expect(clampScrollTop(30, 100, 20)).toBe(30)
+    expect(clampScrollTop(999, 100, 20)).toBe(80)
+    expect(clampScrollTop(10, 15, 20)).toBe(0)
+    expect(clampScrollTop(Number.NaN, 100, 20)).toBe(0)
+  })
+
+  it('applies relative wheel deltas and clamps at both ends', () => {
+    expect(SCROLL_WHEEL_STEP).toBe(3)
+    expect(nextScrollTop(10, -SCROLL_WHEEL_STEP, 100, 20)).toBe(7)
+    expect(nextScrollTop(1, -SCROLL_WHEEL_STEP, 100, 20)).toBe(0)
+    expect(nextScrollTop(79, SCROLL_WHEEL_STEP, 100, 20)).toBe(80)
+    expect(nextScrollTop(0, 50, 15, 20)).toBe(0)
   })
 })
 
